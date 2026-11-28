@@ -76,7 +76,7 @@ function nut(r) {
    Ориентир с точностью ±15%: один раз взвесить и дальше накладывать на глаз. */
 var WATER = {
   oat_blueberry:300, oat_cranberry:300, oat_apple:300, oat_pear:300, millet_pumpkin:300, buckwheat_egg:280, w4_sun:240,
-  pea_soup:1800, barley_beef:850, lohikeitto:1200, chicken_cabbage:150, borscht:1600, buckwheat_turkey:750, rassolnik:1400,
+  pea_soup:1800, barley_beef:700, lohikeitto:1200, chicken_cabbage:150, borscht:1600, buckwheat_turkey:750, rassolnik:1400,
   lazy_golubtsy:400, fish_marinade:150, lentil_soup:1700, minestrone:1200, bulgur_turkey:500, ginger_soup:1800, beef_rice:750,
   tomato_egg_soup:1000, chicken_soba:550, fish_canton:550
 };
