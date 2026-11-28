@@ -72,6 +72,22 @@ function nut(r) {
   var s = r.sv || 2;
   return { k: Math.round(k / s / 10) * 10, p: Math.round(pr / s) };
 }
+/* Вес готовой порции: сырые продукты + вода из рецепта, минус ~10% на уварку и потери мяса.
+   Ориентир с точностью ±15%: один раз взвесить и дальше накладывать на глаз. */
+var WATER = {
+  oat_blueberry:300, oat_cranberry:300, oat_apple:300, oat_pear:300, millet_pumpkin:300, buckwheat_egg:280, w4_sun:240,
+  pea_soup:1800, barley_beef:850, lohikeitto:1200, chicken_cabbage:150, borscht:1600, buckwheat_turkey:750, rassolnik:1400,
+  lazy_golubtsy:400, fish_marinade:150, lentil_soup:1700, minestrone:1200, bulgur_turkey:500, ginger_soup:1800, beef_rice:750,
+  tomato_egg_soup:1000, chicken_soba:550, fish_canton:550
+};
+var WASTE = { mackerel:0.6 };
+function plate(id) {
+  var r = R[id], g = 0;
+  r.ing.forEach(function (x) { if (x[1]) g += x[1] * (WASTE[x[0]] || 1); });
+  g += WATER[id] || 0;
+  if (!/^без /.test(r.prog)) g *= 0.9;
+  return Math.round(g / (r.sv || 2) / 10) * 10;
+}
 function dailyK(who) { var k = 0; DAILY.forEach(function (x) { k += P[x.id].k * x[who] / 100; }); return k; }
 function dayK(day, who) {
   var k = dailyK(who);
@@ -113,7 +129,7 @@ function recRow(id, label, extra) {
   return '<button class="item" data-a="rec" data-id="' + id + '"><span>' +
     (label ? '<span class="k">' + label + '</span>' : '') +
     '<span class="t">' + r.n + '</span>' +
-    '<span class="m">≈ ' + n.k + ' ккал на порцию' + (extra ? ' · ' + extra : '') + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
+    '<span class="m">≈ ' + plate(id) + ' г на тарелку · ' + n.k + ' ккал' + (extra ? ' · ' + extra : '') + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
 }
 
 /* ── Сегодня ── */
@@ -158,7 +174,10 @@ function vToday() {
        '<div class="item"><span><span class="k">Перекус</span><span class="t">Орехи, два фрукта, йогурт с ягодами</span>' +
        '<span class="m">Орехи: ему 60 г (30 г грецких, 15 г миндаля, 15 г фундука), ей 30 г. Фрукты: яблоко и апельсин. Йогурт без лактозы 150 г, ягоды из морозилки прогрейте до кипения. Ему ещё стакан томатного сока. К супу — ржаной хлеб: ему два ломтика, ей один</span></span></div>' +
        meal('d', 'Ужин') + recRow(day.s, 'К ужину', R[day.s].total) +
-       '</div><p class="sub">За день выходит примерно ' + num(dayK(day, 'he')) + ' ккал ему и ' + num(dayK(day, 'she')) + ' ккал ей. Порции блюд одинаковые.</p></div>';
+       '</div><div class="note"><b>Сколько класть.</b> Тарелки у вас одинаковые: вес порции указан у каждого блюда. Кастрюлю делите на равные части. ' +
+       'Один раз взвесьте порцию на кухонных весах, дальше накладывайте той же тарелкой или половником на глаз. ' +
+       'Ему калорий больше за счёт орехов, хлеба и томатного сока: за день выходит около ' + num(dayK(day, 'he')) + ' ккал ему и ' + num(dayK(day, 'she')) + ' ккал ей. ' +
+       'Если ей порция велика, можно класть меньше, но следите, чтобы вес не снижался.</div></div>';
 
   var mth = d.getMonth(), winter = mth >= 9 || mth <= 3, key = 'chk_' + dateKey(d), st = store.get(key, {});
   h += '<div class="sec"><div class="label">Добавки</div><p class="sub">Отмечайте, когда выпили. Завтра список начнётся заново.</p><div class="list">';
@@ -317,11 +336,13 @@ function vRecipe(id) {
   var r = R[id], n = nut(r), h = '';
   h += '<button class="back" data-a="back">' + '‹ Назад</button>';
   h += '<div class="sec"><h1 class="h-rec">' + r.n + '</h1><p class="sub">≈ ' + n.k + ' ккал и ' + n.p + ' г белка на порцию' + (r.fish ? ' · рыбное блюдо' : '') + '</p></div>';
-  h += '<div class="prog"><small>Мультиварка REDMOND RMC-M90</small>' + r.prog + '</div>';
+  h += '<div class="prog"><small>Мультиварка REDMOND RMC-M92S</small>' + r.prog + '</div>';
   h += '<div class="facts">' +
        '<div class="fact"><div class="label">Всего</div><div class="v">' + r.total + '</div></div>' +
        '<div class="fact"><div class="label">Руками</div><div class="v">' + r.hands + '</div></div>' +
-       '<div class="fact"><div class="label">Выход</div><div class="v">' + (r.batch ? r.sv + ' порций: на двоих на ' + (r.sv / 2) + (r.sv / 2 < 5 ? ' раза' : ' раз') : '2 порции, на один раз') + '</div></div>' +
+       '<div class="fact"><div class="label">Выход</div><div class="v">' + (r.batch
+            ? r.sv + ' порций по ≈ ' + plate(id) + ' г: на двоих на ' + (r.sv / 2) + (r.sv / 2 < 5 ? ' раза' : ' раз')
+            : '2 порции по ≈ ' + plate(id) + ' г: каждому половина') + '</div></div>' +
        '<div class="fact"><div class="label">Хранение</div><div class="v">' + (r.keep || 'готовим и сразу едим') + '</div></div></div>';
   if (r.prep) h += '<div class="note"><b>Накануне:</b> ' + r.prep + '.</div>';
   if (r.her) h += '<div class="note"><b>Для неё:</b> ' + r.her + '</div>';
