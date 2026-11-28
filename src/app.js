@@ -244,17 +244,17 @@ function toast(msg) {
   el.textContent = msg; el.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2500);
 }
-function copyText(text) {
+function copyText(text, okMsg) {
   function fallback() {
     var ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta); ta.select();
     var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
-    toast(ok ? 'Список скопирован' : 'Не удалось скопировать: браузер запретил доступ к буферу обмена');
+    toast(ok ? okMsg : 'Не удалось скопировать: браузер запретил доступ к буферу обмена');
   }
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(function () { toast('Список скопирован'); }, fallback);
+    navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback);
   } else fallback();
 }
 function vShop() {
@@ -267,7 +267,7 @@ function vShop() {
        '<button class="chip" aria-pressed="' + staple + '" data-a="shoptab" data-id="stock">Запас: крупы, орехи, специи</button></div>';
   h += '<p class="sub">' + (staple
         ? 'Покупается раз в месяц, выгоднее на Ozon. Указано, сколько уйдёт за эту неделю, — отметьте то, чего дома хватает.'
-        : 'Всё есть в «Пятёрочке», «Магните» и «Ленте». Количество посчитано по рецептам недели и округлено вверх. Кнопки под товаром открывают его поиск на сайте сети.') + '</p>';
+        : 'Всё есть в «Пятёрочке», «Магните» и «Ленте». Количество посчитано по рецептам недели и округлено вверх. Под товаром: «Копировать» — для поиска в приложении сети, остальные кнопки открывают поиск на сайте.') + '</p>';
   h += '<div class="btns"><button class="btn small" data-a="copy">Скопировать список</button>' +
        (done ? '<button class="btn ghost small" data-a="shopreset">Снять отметки</button>' : '') + '</div>';
   h += '<div class="sec"><span class="sub">Отмечено ' + done + ' из ' + ids.length + '. Копируется то, что ещё не отмечено.</span>' +
@@ -284,7 +284,8 @@ function vShop() {
       if (p.h) sub.push(p.h);
       h += '<div class="shoprow"><button class="chk" role="checkbox" aria-checked="' + (st[id] ? 'true' : 'false') + '" data-a="shop" data-id="' + id + '">' +
            '<span class="box">' + TICK + '</span><span><span class="t">' + p.n + '</span>' + (sub.length ? '<br><span class="m">' + sub.join(' · ') + '</span>' : '') + '</span>' +
-           '<span class="q">' + q + '</span></button><div class="find">';
+           '<span class="q">' + q + '</span></button><div class="find">' +
+           '<button data-a="copyname" data-id="' + id + '" aria-label="Скопировать «' + term + '» для поиска в приложении">Копировать</button>';
       STORES.forEach(function (s) {
         h += '<a href="' + s[1](term) + '" target="_blank" rel="noopener" aria-label="Найти «' + term + '» на сайте сети ' + s[0] + '">' + s[0] + '</a>';
       });
@@ -403,7 +404,8 @@ document.addEventListener('click', function (e) {
   else if (a === 'shop') { toggle('shop_' + S.week, id); render(); }
   else if (a === 'shoptab') { S.shop = id; render(); }
   else if (a === 'shopreset') { store.set('shop_' + S.week, {}); render(); }
-  else if (a === 'copy') { var txt = shopText(); if (txt) copyText(txt); else toast('Всё уже отмечено, копировать нечего'); }
+  else if (a === 'copy') { var txt = shopText(); if (txt) copyText(txt, 'Список скопирован'); else toast('Всё уже отмечено, копировать нечего'); }
+  else if (a === 'copyname') { var nm = searchTerm(id); copyText(nm, '«' + nm + '» скопировано. Вставьте в поиск приложения'); }
   else if (a === 'filter') { S.filter = id; render(); }
   else if (a === 'cuisine') { shift = mod(+id - S.week, W.length); store.set('shift', shift); render(); }
 });
