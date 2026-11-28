@@ -1,0 +1,25 @@
+{
+ "name": "Северный стол",
+ "short_name": "Северный стол",
+ "lang": "ru",
+ "description": "Рацион на двоих: меню по неделям, рецепты для мультиварки, списки покупок.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#EDF2F0",
+ "theme_color": "#EDF2F0",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

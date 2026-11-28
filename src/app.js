@@ -1,0 +1,349 @@
+(function () {
+'use strict';
+var P = PRODUCTS, R = RECIPES, W = WEEKS;
+var DAYN = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+var DSH = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+var DGEN = ['воскресенья','понедельника','вторника','среды','четверга','пятницы','субботы'];
+var MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+var KINDS = [['all','Все'],['bf','Завтраки'],['quick','Быстрый обед'],['soup','Супы'],['main','Вторые'],['fish','Рыба'],['salad','Салаты']];
+var TABS = [
+  ['today','Сегодня','<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'],
+  ['week','Неделя','<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+  ['shop','Покупки','<path d="M5 8h14l-1.3 11.2a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'],
+  ['recipes','Рецепты','<path d="M4 11h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5Z"/><path d="M2 11h20M9 7c0-1.5 1-1.5 1-3M14 7c0-1.5 1-1.5 1-3"/>'],
+  ['why','Почему','<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20M8 8h8M8 12h6"/>']
+];
+
+/* ── память браузера: отметки и выбор кухни; страница работает и без неё ── */
+var store = {
+  get: function (k, d) { try { var v = localStorage.getItem('ns_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem('ns_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+var shift = +store.get('shift', 0) || 0;
+
+/* ── даты ── */
+function mod(a, n) { return ((a % n) + n) % n; }
+function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function startDate() { return new Date(START[0], START[1], START[2]); }
+function dayNum(d) { return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(START[0], START[1], START[2])) / 864e5); }
+function pos(d) { var n = Math.max(0, dayNum(d)), wk = Math.floor(n / 7); return { wk: wk, w: mod(wk + shift, W.length), dow: n % 7 }; }
+function dateKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dm(d) { return d.getDate() + ' ' + MON[d.getMonth()]; }
+
+/* ── числа ── */
+function num(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
+function plural(n, f) {
+  if (typeof f === 'string') return f;
+  if (n % 1) return f[1];
+  var a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? f[0] : (a >= 2 && a <= 4 && (b < 12 || b > 14) ? f[1] : f[2]);
+}
+function fmt(g, u) {
+  var big = u === 'мл' ? ' л' : ' кг';
+  return g >= 1000 ? num(g / 1000) + big : Math.round(g) + ' ' + (u || 'г');
+}
+function recQty(x) {
+  var p = P[x[0]], g = x[1];
+  if (!g) return x[2] || 'по вкусу';
+  var s = fmt(g, p.u);
+  if (p.pc) {
+    var n = g / p.pc, nn = n < 3 ? Math.round(n * 2) / 2 : Math.round(n);
+    if (nn > 0) s = num(nn) + ' ' + plural(nn, p.pu || 'шт') + ' · ' + s;
+  }
+  return s;
+}
+function shopQty(id, g) {
+  var p = P[id];
+  if (!g) return '';
+  var pc = p.spc || p.pc;
+  if (pc) {
+    var n = Math.max(1, Math.ceil(g / pc - 0.08));
+    return n + ' ' + plural(n, p.spu || p.pu || 'шт');
+  }
+  var step = g < 200 ? 10 : 50;
+  return fmt(Math.ceil(g / step) * step, p.u);
+}
+
+/* ── расчёты по данным ── */
+function nut(r) {
+  var k = 0, pr = 0;
+  r.ing.forEach(function (x) { var p = P[x[0]]; if (p && x[1]) { k += p.k * x[1] / 100; pr += p.p * x[1] / 100; } });
+  var s = r.sv || 2;
+  return { k: Math.round(k / s / 10) * 10, p: Math.round(pr / s) };
+}
+function dailyK(who) { var k = 0; DAILY.forEach(function (x) { k += P[x.id].k * x[who] / 100; }); return k; }
+function dayK(day, who) {
+  var k = dailyK(who);
+  ['b','l','d','s'].forEach(function (m) { k += nut(R[day[m]]).k; });
+  return Math.round(k / 50) * 50;
+}
+function avgK(who) {
+  var s = 0, n = 0;
+  W.forEach(function (w) { w.days.forEach(function (d) { s += dayK(d, who); n++; }); });
+  return Math.round(s / n / 50) * 50;
+}
+function cookedOn(wk, dow, id) {
+  for (var d = dow; d >= 0; d--) if (wk.cook[d] && wk.cook[d].indexOf(id) >= 0) return d;
+  return -1;
+}
+function shopTotals(wk) {
+  var t = {};
+  function add(ing) { ing.forEach(function (x) { t[x[0]] = (t[x[0]] || 0) + (x[1] || 0); }); }
+  Object.keys(wk.cook).forEach(function (k) { wk.cook[k].forEach(function (id) { add(R[id].ing); }); });
+  wk.days.forEach(function (d) { ['b','l','d','s'].forEach(function (m) { var r = R[d[m]]; if (r && !r.batch) add(r.ing); }); });
+  DAILY.forEach(function (x) { t[x.id] = (t[x.id] || 0) + (x.he + x.she) * 7; });
+  return t;
+}
+function prepFor(d) {
+  var p = pos(d), ids = W[p.w].cook[p.dow] || [], out = [];
+  ids.forEach(function (id) { if (R[id].prep) out.push(R[id].prep); });
+  return out;
+}
+
+/* ── состояние ── */
+var S = { tab: 'today', date: today(), week: pos(today()).wk, rec: null, shop: 'buy', filter: 'all', scroll: 0 };
+var view = document.getElementById('view'), tabsEl = document.getElementById('tabs'), wkEl = document.getElementById('wk');
+var CHEV_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
+var CHEV_R = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+var TICK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
+function recRow(id, label, extra) {
+  var r = R[id], n = nut(r);
+  return '<button class="item" data-a="rec" data-id="' + id + '"><span>' +
+    (label ? '<span class="k">' + label + '</span>' : '') +
+    '<span class="t">' + r.n + '</span>' +
+    '<span class="m">≈ ' + n.k + ' ккал на порцию' + (extra ? ' · ' + extra : '') + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
+}
+
+/* ── Сегодня ── */
+function vToday() {
+  var real = today(), pre = dayNum(real) < 0 && +S.date === +real;
+  var d = pre ? startDate() : S.date, p = pos(d), wk = W[p.w], day = wk.days[p.dow];
+  var isToday = !pre && +d === +real, h = '';
+  h += '<div class="sec"><div class="label">' + (pre ? 'Начинаем в воскресенье' : isToday ? 'Сегодня' : 'День ' + (p.dow + 1) + ' из 7') + '</div>' +
+       '<h1 class="h-day">' + DAYN[d.getDay()] + ', ' + dm(d) + '</h1>' +
+       '<p class="sub">Неделя ' + (p.wk + 1) + ' · ' + wk.n + ' кухня</p></div>';
+
+  if (pre) {
+    var pp = prepFor(d);
+    h += '<div class="note"><b>До старта:</b> купите продукты по списку.' + (pp.length ? ' <b>Вечером накануне:</b> ' + pp.join('; ') + '.' : '') +
+         '<div class="btns" style="margin-top:10px"><button class="btn small" data-a="tab" data-id="shop">Открыть список покупок</button></div></div>';
+  }
+  var ids = wk.cook[p.dow];
+  if (ids) {
+    h += '<div class="cook"><div class="label">День готовки</div>';
+    ids.forEach(function (id) { h += '<div class="t">' + R[id].n + '<span class="sub">' + R[id].total + ', из них руками ' + R[id].hands + '</span></div>'; });
+    h += '<p class="sub" style="color:inherit">' + wk.plan[p.dow] + '</p></div>';
+  }
+  var tp = pre ? [] : prepFor(addDays(d, 1));
+  if (tp.length) h += '<div class="note"><b>Вечером, на завтра:</b> ' + tp.join('; ') + '.</div>';
+
+  function meal(m, label) {
+    var id = day[m], r = R[id], extra = '';
+    if (r.batch) {
+      var c = cookedOn(wk, p.dow, id);
+      extra = c === p.dow ? '<span class="tag fresh">готовим сегодня</span>' : '<span class="tag kept">готово с ' + DGEN[c] + '</span>';
+    } else extra = r.total;
+    if (r.fish) extra += ' <span class="tag fish">рыба</span>';
+    return recRow(id, label, extra);
+  }
+  h += '<div class="sec"><div class="label">Еда на день</div><div class="list">' +
+       meal('b', 'Завтрак') + meal('l', 'Обед') +
+       '<div class="item"><span><span class="k">Перекус</span><span class="t">Орехи, два фрукта, йогурт с ягодами</span>' +
+       '<span class="m">Ему 60 г орехов, ей 30 г. К супу — ржаной хлеб: ему два ломтика, ей один</span></span></div>' +
+       meal('d', 'Ужин') + recRow(day.s, 'К ужину', R[day.s].total) +
+       '</div><p class="sub">За день выходит примерно ' + num(dayK(day, 'he')) + ' ккал ему и ' + num(dayK(day, 'she')) + ' ккал ей. Порции блюд одинаковые.</p></div>';
+
+  var mth = d.getMonth(), winter = mth >= 9 || mth <= 3, key = 'chk_' + dateKey(d), st = store.get(key, {});
+  h += '<div class="sec"><div class="label">Каждый день</div><div class="list">';
+  CHECK.forEach(function (c) {
+    if (c.season && !winter) return;
+    h += '<button class="chk" role="checkbox" aria-checked="' + (st[c.id] ? 'true' : 'false') + '" data-a="chk" data-id="' + c.id + '">' +
+         '<span class="box">' + TICK + '</span><span><span class="t">' + c.t + '</span>' + (c.m ? '<br><span class="m">' + c.m + '</span>' : '') + '</span>' +
+         '<span class="who">' + c.who + '</span></button>';
+  });
+  h += '</div></div>';
+
+  h += '<div class="btns">' + (dayNum(d) > 0 ? '<button class="btn ghost small" data-a="day" data-id="-1">← Вчера</button>' : '') +
+       (!isToday && !pre ? '<button class="btn ghost small" data-a="day" data-id="0">Сегодня</button>' : '') +
+       '<button class="btn ghost small" data-a="day" data-id="1">Завтра →</button></div>';
+  return h;
+}
+
+/* ── Неделя ── */
+function vWeek() {
+  var wk = W[mod(S.week + shift, W.length)], first = addDays(startDate(), S.week * 7), real = today(), h = '';
+  h += '<div class="sec"><div class="label">Неделя ' + (S.week + 1) + ' · ' + dm(first) + ' – ' + dm(addDays(first, 6)) + '</div>' +
+       '<h1 class="h-day">' + wk.n + ' кухня</h1><p class="sub">' + wk.sub + '. ' + wk.intro + '</p></div>';
+  h += '<div class="note"><b>Готовим три раза:</b> в воскресенье, среду и пятницу. Завтраки и салаты — по 5–15 минут в день.</div>';
+  h += '<div class="list">';
+  wk.days.forEach(function (day, i) {
+    var d = addDays(first, i), now = +d === +real;
+    h += '<button class="day' + (now ? ' now' : '') + '" data-a="date" data-id="' + dayNum(d) + '"><span><span class="d1">' + DSH[i] + '</span><br><span class="d2">' + dm(d) + '</span>' +
+         (wk.cook[i] ? '<br><span class="tag fresh" style="margin-top:4px">готовка</span>' : '') + '</span><ul>' +
+         '<li><span>завтрак</span>' + R[day.b].n + '</li><li><span>обед</span>' + R[day.l].n + '</li><li><span>ужин</span>' + R[day.d].n + '</li></ul></button>';
+  });
+  h += '</div>';
+  h += '<div class="sec"><div class="label">Хочется другую кухню на этой неделе</div><div class="chips">';
+  W.forEach(function (w, i) {
+    h += '<button class="chip" aria-pressed="' + (w === wk ? 'true' : 'false') + '" data-a="cuisine" data-id="' + i + '">' + w.n + '</button>';
+  });
+  h += '</div><p class="sub">Следующие недели сдвинутся по кругу. Список покупок пересчитается.</p></div>';
+  return h;
+}
+
+/* ── Покупки ── */
+function vShop() {
+  var wk = W[mod(S.week + shift, W.length)], t = shopTotals(wk), key = 'shop_' + S.week, st = store.get(key, {});
+  var staple = S.shop === 'stock', ids = Object.keys(t).filter(function (id) { return !!P[id].st === staple; });
+  var done = ids.filter(function (id) { return st[id]; }).length, h = '';
+  h += '<div class="sec"><div class="label">Неделя ' + (S.week + 1) + ' · ' + wk.n + ' кухня · на двоих</div>' +
+       '<h1 class="h-day">' + (staple ? 'Запас дома' : 'Купить на неделю') + '</h1></div>';
+  h += '<div class="chips"><button class="chip" aria-pressed="' + (!staple) + '" data-a="shoptab" data-id="buy">Свежее на неделю</button>' +
+       '<button class="chip" aria-pressed="' + staple + '" data-a="shoptab" data-id="stock">Запас: крупы, орехи, специи</button></div>';
+  h += '<p class="sub">' + (staple
+        ? 'Покупается раз в месяц, выгоднее на Ozon. Указано, сколько уйдёт за эту неделю, — отметьте то, чего дома хватает.'
+        : 'Всё есть в «Пятёрочке» и «Магните». Количество посчитано по рецептам недели и округлено вверх.') + '</p>';
+  h += '<div class="sec"><div class="row-between"><span class="sub">Отмечено ' + done + ' из ' + ids.length + '</span>' +
+       (done ? '<button class="btn ghost small" data-a="shopreset">Снять отметки</button>' : '') + '</div>' +
+       '<div class="progress"><i style="width:' + (ids.length ? Math.round(done / ids.length * 100) : 0) + '%"></i></div></div>';
+  CATS.forEach(function (c) {
+    var rows = ids.filter(function (id) { return P[id].c === c[0]; });
+    if (!rows.length) return;
+    rows.sort(function (a, b) { return P[a].n.localeCompare(P[b].n, 'ru'); });
+    h += '<div class="sec"><div class="label">' + c[1] + '</div><div class="list">';
+    rows.forEach(function (id) {
+      var p = P[id], g = t[id], q = staple ? (g ? '≈ ' + fmt(Math.ceil(g / 10) * 10, p.u) : 'щепотка') : shopQty(id, g);
+      var sub = [];
+      if (!staple && (p.spc || p.pc) && g >= 300) sub.push('≈ ' + fmt(Math.ceil(g / 50) * 50, p.u));
+      if (p.h) sub.push(p.h);
+      h += '<button class="chk" role="checkbox" aria-checked="' + (st[id] ? 'true' : 'false') + '" data-a="shop" data-id="' + id + '">' +
+           '<span class="box">' + TICK + '</span><span><span class="t">' + p.n + '</span>' + (sub.length ? '<br><span class="m">' + sub.join(' · ') + '</span>' : '') + '</span>' +
+           '<span class="q">' + q + '</span></button>';
+    });
+    h += '</div></div>';
+  });
+  return h;
+}
+
+/* ── Рецепты ── */
+function vRecipes() {
+  var h = '<div class="sec"><div class="label">' + Object.keys(R).length + ' блюд на четыре недели</div><h1 class="h-day">Рецепты</h1></div><div class="chips">';
+  KINDS.forEach(function (k) { h += '<button class="chip" aria-pressed="' + (S.filter === k[0]) + '" data-a="filter" data-id="' + k[0] + '">' + k[1] + '</button>'; });
+  h += '</div>';
+  KINDS.slice(1).forEach(function (k) {
+    if (k[0] === 'fish') return;
+    if (S.filter !== 'all' && S.filter !== 'fish' && S.filter !== k[0]) return;
+    var ids = Object.keys(R).filter(function (id) { return R[id].k === k[0] && (S.filter !== 'fish' || R[id].fish); });
+    if (!ids.length) return;
+    h += '<div class="sec"><div class="label">' + k[1] + '</div><div class="list">';
+    ids.forEach(function (id) { h += recRow(id, '', R[id].total); });
+    h += '</div></div>';
+  });
+  return h;
+}
+
+function vRecipe(id) {
+  var r = R[id], n = nut(r), h = '';
+  h += '<button class="back" data-a="back">' + '‹ Назад</button>';
+  h += '<div class="sec"><h1 class="h-rec">' + r.n + '</h1><p class="sub">≈ ' + n.k + ' ккал и ' + n.p + ' г белка на порцию' + (r.fish ? ' · рыбное блюдо' : '') + '</p></div>';
+  h += '<div class="prog"><small>Мультиварка REDMOND RMC-M90</small>' + r.prog + '</div>';
+  h += '<div class="facts">' +
+       '<div class="fact"><div class="label">Всего</div><div class="v">' + r.total + '</div></div>' +
+       '<div class="fact"><div class="label">Руками</div><div class="v">' + r.hands + '</div></div>' +
+       '<div class="fact"><div class="label">Выход</div><div class="v">' + (r.batch ? r.sv + ' порций: на двоих на ' + (r.sv / 2) + (r.sv / 2 < 5 ? ' раза' : ' раз') : '2 порции, на один раз') + '</div></div>' +
+       '<div class="fact"><div class="label">Хранение</div><div class="v">' + (r.keep || 'готовим и сразу едим') + '</div></div></div>';
+  if (r.prep) h += '<div class="note"><b>Накануне:</b> ' + r.prep + '.</div>';
+  if (r.her) h += '<div class="note"><b>Для неё:</b> ' + r.her + '</div>';
+  h += '<div class="sec"><div class="label">Продукты' + (r.batch ? ' на всю кастрюлю' : ' на двоих') + '</div><div class="list">';
+  r.ing.forEach(function (x) { h += '<div class="ing"><span>' + P[x[0]].n + '</span><span class="q">' + recQty(x) + '</span></div>'; });
+  h += '</div></div>';
+  h += '<div class="sec"><div class="label">Как готовить</div><ol class="steps prose">';
+  r.steps.forEach(function (s) { h += '<li><span>' + s + '</span></li>'; });
+  h += '</ol></div>';
+  if (r.tip) h += '<div class="note"><b>Совет:</b> ' + r.tip + '</div>';
+  if (r.why) h += '<div class="sec"><div class="label">Зачем это в рационе</div><p class="prose">' + r.why + '</p></div>';
+  return h;
+}
+
+/* ── Почему ── */
+function vWhy() {
+  var he = avgK('he'), she = avgK('she'), h = '';
+  h += '<div class="sec"><div class="label">Доказательная база</div><h1 class="h-day">Почему рацион такой</h1>' +
+       '<p class="sub">Каждое правило — со ссылкой на исследование или клиническое руководство и с пометкой, насколько оно надёжно.</p></div>';
+  h += '<div class="sec"><div class="label">Как устроен рацион</div><div class="list">' +
+       '<div class="ev"><div class="t">Основа</div><div class="d">Северный рацион с чертами средиземноморского: овощи, цельное зерно, бобовые, рыба три–пять раз в неделю, птица, орехи, растительное масло. Красное мясо — одно блюдо в неделю, колбас и сладких напитков нет.</div></div>' +
+       '<div class="ev"><div class="t">Калории</div><div class="d">В среднем около ' + num(he) + ' ккал в день ему — это умеренный дефицит для снижения веса — и около ' + num(she) + ' ккал ей, на поддержание веса. Порции блюд одинаковые; у него сверху двойная порция орехов, лишний ломтик хлеба и томатный сок. Если её вес начнёт снижаться, добавьте ей ломтик хлеба и ложку масла в салат.</div></div>' +
+       '<div class="ev"><div class="t">Добавки — только три</div><div class="d">Ей фолиевая кислота и калия йодид, обоим витамин D с октября по апрель. Остальное приходит с едой.</div></div>' +
+       '<div class="ev"><div class="t">Анализы, которые уточнят рацион</div><div class="d">Ей: ТТГ, ферритин, 25(OH)D. Ему: 25(OH)D. Результаты покажите врачу.</div></div>' +
+       '</div></div>';
+  h += '<div class="legend"><span><span class="gr A">A</span>рандомизированные исследования или клинические рекомендации</span>' +
+       '<span><span class="gr B">B</span>устойчивая связь в больших наблюдениях</span>' +
+       '<span><span class="gr C">C</span>слабые или противоречивые данные</span>' +
+       '<span><span class="gr D">D</span>проверено и не работает</span></div>';
+  SCI.forEach(function (sec) {
+    h += '<div class="sec"><div class="label">' + sec.t + '</div><div class="list">';
+    sec.items.forEach(function (it) {
+      h += '<div class="ev"><div class="t"><span class="gr ' + it.g + '">' + it.g + '</span>' + it.c + '</div><div class="d">' + it.d + '</div><div class="refs">';
+      it.r.forEach(function (r) {
+        var url = /^http/.test(r[1]) ? r[1] : 'https://pubmed.ncbi.nlm.nih.gov/' + r[1] + '/';
+        h += '<a href="' + url + '" target="_blank" rel="noopener">' + r[0] + '</a>';
+      });
+      h += '</div></div>';
+    });
+    h += '</div></div>';
+  });
+  h += '<p class="sub">Приложение не заменяет врача. Дозы добавок согласуйте с репродуктологом и эндокринологом.</p>';
+  return h;
+}
+
+/* ── отрисовка ── */
+function render() {
+  var body = S.rec ? vRecipe(S.rec) : S.tab === 'today' ? vToday() : S.tab === 'week' ? vWeek() : S.tab === 'shop' ? vShop() : S.tab === 'recipes' ? vRecipes() : vWhy();
+  view.innerHTML = '<div class="stack">' + body + '</div>';
+  var th = '';
+  TABS.forEach(function (t) {
+    th += '<button class="tab"' + (S.tab === t[0] ? ' aria-current="page"' : '') + ' data-a="tab" data-id="' + t[0] + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + t[2] + '</svg>' + t[1] + '</button>';
+  });
+  tabsEl.innerHTML = th;
+  if ((S.tab === 'week' || S.tab === 'shop') && !S.rec) {
+    wkEl.innerHTML = '<button class="ico" data-a="wk" data-id="-1" aria-label="Предыдущая неделя"' + (S.week <= 0 ? ' disabled style="opacity:.3"' : '') + '>' + CHEV_L + '</button>' +
+      '<b>Неделя ' + (S.week + 1) + '</b><button class="ico" data-a="wk" data-id="1" aria-label="Следующая неделя">' + CHEV_R + '</button>';
+  } else wkEl.innerHTML = '';
+}
+function go(tab) {
+  S.tab = tab; S.rec = null;
+  if (tab === 'week' || tab === 'shop') S.week = pos(S.date).wk;
+  try { if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab); } catch (e) {}
+  render(); window.scrollTo(0, 0);
+}
+function toggle(key, id) { var st = store.get(key, {}); if (st[id]) delete st[id]; else st[id] = 1; store.set(key, st); }
+
+document.addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('[data-a]') : null;
+  if (!el || el.disabled) return;
+  var a = el.getAttribute('data-a'), id = el.getAttribute('data-id');
+  if (a === 'tab') go(id);
+  else if (a === 'rec') { S.scroll = window.scrollY; S.rec = id; render(); window.scrollTo(0, 0); }
+  else if (a === 'back') { S.rec = null; render(); window.scrollTo(0, S.scroll); }
+  else if (a === 'day') { S.date = id === '0' ? today() : addDays(dayNum(today()) < 0 && +S.date === +today() ? startDate() : S.date, +id); render(); window.scrollTo(0, 0); }
+  else if (a === 'date') { S.date = addDays(startDate(), +id); S.tab = 'today'; render(); window.scrollTo(0, 0); }
+  else if (a === 'wk') { S.week = Math.max(0, S.week + (+id)); render(); window.scrollTo(0, 0); }
+  else if (a === 'chk') { var d = dayNum(today()) < 0 && +S.date === +today() ? startDate() : S.date; toggle('chk_' + dateKey(d), id); render(); }
+  else if (a === 'shop') { toggle('shop_' + S.week, id); render(); }
+  else if (a === 'shoptab') { S.shop = id; render(); }
+  else if (a === 'shopreset') { store.set('shop_' + S.week, {}); render(); }
+  else if (a === 'filter') { S.filter = id; render(); }
+  else if (a === 'cuisine') { shift = mod(+id - S.week, W.length); store.set('shift', shift); render(); }
+});
+function fromHash() {
+  var t = (location.hash || '').slice(1);
+  if (TABS.some(function (x) { return x[0] === t; }) && (t !== S.tab || S.rec)) { S.tab = t; S.rec = null; render(); }
+}
+window.addEventListener('hashchange', fromHash);
+var h0 = (location.hash || '').slice(1);
+if (TABS.some(function (x) { return x[0] === h0; })) S.tab = h0;
+render();
+})();

@@ -1,0 +1,1093 @@
+<title>Северный стол</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap">
+<style>
+/* Layout: one-column phone app. Sticky title bar, scrolling view, fixed bottom tab bar; a recipe replaces the view and returns to where you were. */
+:root{
+  --bg:#EDF2F0; --surface:#FFFFFF; --surface-2:#E1EAE6; --ink:#13242A; --muted:#55696E; --line:#CFDBD7;
+  --berry:#A61E39; --on-berry:#FFFFFF; --berry-soft:#F5DFE4;      /* брусника: действия, акцент */
+  --spruce:#1B5A4A; --spruce-soft:#D9EAE3;                       /* ель: готово, из запаса */
+  --cloud:#9A5B00; --cloud-soft:#F7E9CF;                         /* морошка: день готовки */
+  --font-display:'Unbounded','Onest',system-ui,sans-serif;
+  --font-body:'Onest',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --r:14px; --tabs-h:62px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1517; --surface:#162023; --surface-2:#1E2B2F; --ink:#E6EEED; --muted:#92A5A8; --line:#2A3A3E;
+    --berry:#F07990; --on-berry:#1C0A0F; --berry-soft:#3B1C25;
+    --spruce:#6FC9AA; --spruce-soft:#15332B;
+    --cloud:#F0B455; --cloud-soft:#392B12;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1517; --surface:#162023; --surface-2:#1E2B2F; --ink:#E6EEED; --muted:#92A5A8; --line:#2A3A3E;
+  --berry:#F07990; --on-berry:#1C0A0F; --berry-soft:#3B1C25;
+  --spruce:#6FC9AA; --spruce-soft:#15332B;
+  --cloud:#F0B455; --cloud-soft:#392B12;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+a{color:var(--berry)}
+:focus-visible{outline:2px solid var(--berry);outline-offset:2px;border-radius:6px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* title bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px}
+.brand{font-family:var(--font-display);font-weight:600;font-size:15px;letter-spacing:.01em}
+.brand i{font-style:normal;color:var(--berry)}
+.wk{display:flex;align-items:center;gap:2px;min-width:0}
+.wk b{font-weight:600;font-size:13px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ico{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;color:var(--muted);flex:none}
+.ico:active{background:var(--surface-2)}
+.ico svg{width:20px;height:20px}
+
+/* view */
+main{padding-block:16px calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 24px)}
+.stack{display:flex;flex-direction:column;gap:14px}
+.h-day{font-family:var(--font-display);font-weight:500;font-size:22px;line-height:1.2;text-wrap:balance}
+.sub{color:var(--muted);font-size:14px}
+.row-between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sec{display:flex;flex-direction:column;gap:8px}
+
+.list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.list>*+*{border-top:1px solid var(--line)}
+.item{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;width:100%;padding:12px 14px}
+.item .t,.item .m,.item .k,.cook .t .sub{display:block}
+.item>span{min-width:0}
+.item .t{font-weight:600;line-height:1.3}
+.item .m{color:var(--muted);font-size:13px;margin-top:2px}
+.item .k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.item .chev{color:var(--muted);font-size:20px;line-height:1}
+.item:active{background:var(--surface-2)}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:999px;vertical-align:1px;white-space:nowrap}
+.tag.fresh{background:var(--cloud-soft);color:var(--cloud)}
+.tag.kept{background:var(--spruce-soft);color:var(--spruce)}
+.tag.fish{background:var(--surface-2);color:var(--ink)}
+
+.cook{background:var(--cloud-soft);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
+.cook .label{color:var(--cloud)}
+.cook .t{font-weight:600;line-height:1.35}
+.note{background:var(--surface-2);border-radius:var(--r);padding:12px 14px;font-size:14px}
+.note b{font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--berry);color:var(--on-berry);font-weight:600}
+.btn.ghost{background:transparent;color:var(--berry);border:1px solid var(--line)}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* checklist rows */
+.chk{display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:center;width:100%;padding:11px 14px}
+.box{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;color:transparent}
+.chk[aria-checked="true"] .box{background:var(--spruce);border-color:var(--spruce);color:var(--surface)}
+.chk[aria-checked="true"] .t{color:var(--muted);text-decoration:line-through}
+.chk .t{font-weight:500;line-height:1.3}
+.chk .m{color:var(--muted);font-size:13px}
+.chk .q{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;white-space:nowrap;text-align:right}
+.who{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+
+/* week */
+.day{display:grid;grid-template-columns:52px 1fr;gap:12px;width:100%;padding:12px 14px;align-items:start}
+.day .d1{font-family:var(--font-display);font-weight:500;font-size:15px}
+.day .d2{color:var(--muted);font-size:12px}
+.day.now{background:var(--berry-soft)}
+.day ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:14px;line-height:1.3;min-width:0}
+.day li span{color:var(--muted);font-size:12px;margin-right:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500;display:inline-flex;align-items:center}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.progress{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--spruce);border-radius:999px}
+
+/* recipe */
+.back{display:inline-flex;align-items:center;gap:4px;min-height:40px;color:var(--berry);font-weight:600}
+.h-rec{font-family:var(--font-display);font-weight:500;font-size:20px;line-height:1.25;text-wrap:balance}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 11px;min-width:0}
+.fact .v{font-weight:600;font-size:14px;line-height:1.3}
+.prog{background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px;font-weight:600;font-size:14px;letter-spacing:.02em}
+.prog small{display:block;font-weight:500;opacity:.75;font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+.ing{display:grid;grid-template-columns:1fr auto;gap:10px;padding:9px 14px;font-size:15px}
+.ing .q{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap;text-align:right}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:10px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:26px 1fr;gap:10px}
+ol.steps li::before{content:counter(s);font-family:var(--font-display);font-size:13px;font-weight:500;color:var(--berry);padding-top:2px}
+.prose{font-size:15px;max-width:65ch}
+.prose p+p{margin-top:8px}
+
+/* science */
+.ev{padding:12px 14px;display:flex;flex-direction:column;gap:5px}
+.ev .t{font-weight:600;line-height:1.3}
+.ev .d{font-size:14px;color:var(--muted)}
+.ev .refs{font-size:12px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.gr{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-right:6px;vertical-align:1px}
+.gr.A{background:var(--spruce-soft);color:var(--spruce)}
+.gr.B{background:var(--surface-2);color:var(--ink)}
+.gr.C{background:var(--cloud-soft);color:var(--cloud)}
+.gr.D{background:var(--berry-soft);color:var(--berry)}
+.legend{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+
+/* tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);height:var(--tabs-h);padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px))}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);border-radius:10px}
+.tab svg{width:22px;height:22px}
+.tab[aria-current="page"]{color:var(--berry)}
+@media (prefers-reduced-motion:no-preference){.chk .box,.tab,.chip{transition:background-color .15s,color .15s,border-color .15s}}
+</style>
+<div id="app">
+  <header class="top"><div class="wrap">
+    <div class="brand">Северный <i>стол</i></div>
+    <div class="wk" id="wk"></div>
+  </div></header>
+  <main><div class="wrap" id="view"></div></main>
+  <nav class="tabs" aria-label="Разделы"><div class="wrap" id="tabs"></div></nav>
+</div>
+<script>
+/* Продукты: n — название, c — отдел, k — ккал на 100 г, p — белок на 100 г,
+   pc — вес одной штуки (г), pu — как называть штуку, u — единица (по умолчанию г),
+   st — входит в базовый запас (покупается редко), h — подсказка при покупке.
+   Калорийность — усреднённые табличные значения, для ориентира. */
+const CATS = [
+  ['veg','Овощи и зелень'],['fruit','Фрукты'],['fish','Рыба'],['meat','Мясо и птица'],
+  ['egg','Яйца и молочное без лактозы'],['bread','Хлеб'],['frozen','Заморозка'],['cans','Консервы и соленья'],
+  ['grains','Крупы, бобовые, паста'],['nuts','Орехи и семена'],['oils','Масла, соусы, специи']
+];
+const PRODUCTS = {
+  // овощи и зелень
+  potato:{n:'Картофель',c:'veg',k:77,p:2},
+  carrot:{n:'Морковь',c:'veg',k:35,p:1.3},
+  onion:{n:'Лук репчатый',c:'veg',k:41,p:1.4},
+  onion_red:{n:'Лук красный',c:'veg',k:42,p:1.4,pc:100},
+  leek:{n:'Лук-порей',c:'veg',k:36,p:2,pc:150,h:'нет в магазине — замените обычным луком'},
+  green_onion:{n:'Лук зелёный',c:'veg',k:20,p:1.3,spc:50,spu:['пучок','пучка','пучков']},
+  garlic:{n:'Чеснок',c:'veg',k:143,p:6.5,pc:5,pu:'зубч.',spc:40,spu:['головка','головки','головок']},
+  ginger:{n:'Имбирь, корень',c:'veg',k:80,p:1.8},
+  cabbage:{n:'Капуста белокочанная',c:'veg',k:28,p:1.8},
+  napa:{n:'Капуста пекинская',c:'veg',k:16,p:1.2},
+  beet:{n:'Свёкла сырая',c:'veg',k:43,p:1.5},
+  beet_cooked:{n:'Свёкла варёная в вакууме',c:'veg',k:44,p:1.7,spc:500,spu:['упаковка','упаковки','упаковок'],h:'по 500 г'},
+  celery_root:{n:'Сельдерей корневой',c:'veg',k:34,p:1.5,h:'можно заменить пастернаком или морковью'},
+  radish_green:{n:'Редька зелёная или дайкон',c:'veg',k:21,p:1.2},
+  tomato:{n:'Помидоры',c:'veg',k:20,p:1},
+  cucumber:{n:'Огурцы',c:'veg',k:15,p:0.8},
+  pepper:{n:'Перец болгарский',c:'veg',k:27,p:1.3,pc:150},
+  zucchini:{n:'Кабачок',c:'veg',k:24,p:0.6},
+  eggplant:{n:'Баклажан',c:'veg',k:24,p:1.2,pc:300},
+  pumpkin:{n:'Тыква',c:'veg',k:26,p:1,h:'продаётся кусками'},
+  salad_mix:{n:'Листовой салат',c:'veg',k:15,p:1.5,spc:120,spu:['упаковка','упаковки','упаковок']},
+  dill:{n:'Укроп',c:'veg',k:40,p:2.5,spc:40,spu:['пучок','пучка','пучков']},
+  parsley:{n:'Петрушка',c:'veg',k:49,p:3.7,spc:40,spu:['пучок','пучка','пучков']},
+  avocado:{n:'Авокадо',c:'veg',k:160,p:2,pc:200},
+  // фрукты
+  apple:{n:'Яблоки',c:'fruit',k:47,p:0.4,pc:160},
+  orange:{n:'Апельсины или мандарины',c:'fruit',k:42,p:0.9,pc:160},
+  pear:{n:'Груши',c:'fruit',k:47,p:0.4,pc:170},
+  lemon:{n:'Лимон',c:'fruit',k:34,p:0.9,pc:110},
+  prunes:{n:'Чернослив без косточек',c:'fruit',k:240,p:2.3,st:1},
+  // рыба
+  herring:{n:'Сельдь атлантическая, филе слабосолёное',c:'fish',k:215,p:17,h:'в масле или пресервы; не балтийская салака'},
+  pink_salmon:{n:'Горбуша, филе',c:'fish',k:140,p:20.5,h:'замороженная; можно форель'},
+  trout:{n:'Форель, филе',c:'fish',k:165,p:20,h:'охлаждённая или замороженная; можно горбушу'},
+  cod:{n:'Треска, филе',c:'fish',k:78,p:17.5,h:'замороженная, без глазури'},
+  pollock:{n:'Минтай, филе',c:'fish',k:72,p:16,h:'замороженное'},
+  mackerel:{n:'Скумбрия свежемороженая, тушка',c:'fish',k:115,p:11,pc:350,h:'вес с головой; после разделки остаётся около 60%'},
+  // мясо и птица
+  beef:{n:'Говядина для тушения',c:'meat',k:170,p:20,h:'лопатка или тазобедренная часть, без жира'},
+  turkey_thigh:{n:'Индейка, филе бедра',c:'meat',k:144,p:20},
+  turkey_mince:{n:'Фарш из индейки',c:'meat',k:160,p:19},
+  chicken_thigh:{n:'Курица, филе бедра',c:'meat',k:165,p:19},
+  // яйца и молочное без лактозы
+  eggs:{n:'Яйца С1',c:'egg',k:157,p:12.7,pc:55},
+  milk_lf:{n:'Молоко безлактозное 1,5–2,5%',c:'egg',k:45,p:3,u:'мл',h:'литр; по желанию замените водой'},
+  yogurt_lf:{n:'Йогурт натуральный безлактозный',c:'egg',k:60,p:4,h:'без сахара; или безлактозный кефир'},
+  tofu:{n:'Тофу',c:'egg',k:76,p:8,h:'по желанию; нет в магазине — пропустите'},
+  // хлеб
+  rye_bread:{n:'Хлеб ржаной цельнозерновой',c:'bread',k:200,p:6.5,spc:350,spu:['буханка','буханки','буханок'],h:'бородинский, «Финский», зерновой'},
+  wg_bread:{n:'Хлеб цельнозерновой',c:'bread',k:230,p:8,spc:350,spu:['буханка','буханки','буханок']},
+  // заморозка
+  blueberry:{n:'Черника замороженная',c:'frozen',k:44,p:1,spc:300,spu:['пакет','пакета','пакетов'],h:'по 300 г'},
+  cranberry:{n:'Клюква или брусника замороженная',c:'frozen',k:28,p:0.5,spc:300,spu:['пакет','пакета','пакетов'],h:'по 300 г'},
+  berry_mix:{n:'Ягоды замороженные, любые',c:'frozen',k:40,p:0.8,spc:300,spu:['пакет','пакета','пакетов'],h:'по 300 г: смородина, черника, облепиха, клюква'},
+  green_beans:{n:'Фасоль стручковая замороженная',c:'frozen',k:30,p:2,spc:400,spu:['пакет','пакета','пакетов'],h:'по 400 г'},
+  green_peas:{n:'Горошек зелёный замороженный',c:'frozen',k:73,p:5,spc:400,spu:['пакет','пакета','пакетов'],h:'по 400 г'},
+  // консервы и соленья
+  salmon_can:{n:'Горбуша натуральная, консервы',c:'cans',k:136,p:21,pc:245,pu:['банка','банки','банок'],h:'с косточками — это кальций'},
+  tuna_can:{n:'Тунец в собственном соку',c:'cans',k:100,p:22,pc:185,pu:['банка','банки','банок'],h:'полосатый (скипджек)'},
+  beans_red:{n:'Фасоль красная консервированная',c:'cans',k:95,p:6.7,pc:240,h:'банка 400 г, без жидкости 240 г',pu:['банка','банки','банок']},
+  beans_white:{n:'Фасоль белая консервированная',c:'cans',k:95,p:6.7,pc:240,h:'банка 400 г, без жидкости 240 г',pu:['банка','банки','банок']},
+  tomatoes_can:{n:'Томаты в собственном соку',c:'cans',k:20,p:1.1,pc:400,pu:['банка','банки','банок'],h:'резаные или целые'},
+  tomato_paste:{n:'Томатная паста',c:'cans',k:100,p:5,st:1},
+  tomato_juice:{n:'Сок томатный',c:'cans',k:18,p:0.8,u:'мл',h:'без сахара; литровые пакеты'},
+  sauerkraut:{n:'Капуста квашеная',c:'cans',k:23,p:1.8,h:'без сахара и уксуса в составе'},
+  pickles:{n:'Огурцы солёные (бочковые)',c:'cans',k:13,p:0.8},
+  olives:{n:'Оливки без косточек',c:'cans',k:145,p:1,spc:150,spu:['банка','банки','банок']},
+  // крупы, бобовые, паста
+  oats:{n:'Овсяные хлопья долгой варки',c:'grains',k:366,p:12,st:1},
+  buckwheat:{n:'Гречка ядрица',c:'grains',k:330,p:12.6,st:1},
+  barley:{n:'Перловая крупа',c:'grains',k:324,p:9.3,st:1},
+  millet:{n:'Пшено',c:'grains',k:348,p:11.5,st:1},
+  rice_brown:{n:'Рис бурый',c:'grains',k:340,p:7.5,st:1},
+  bulgur:{n:'Булгур',c:'grains',k:342,p:12,st:1},
+  pasta_wg:{n:'Макароны цельнозерновые, мелкие',c:'grains',k:340,p:13,st:1},
+  soba:{n:'Лапша гречневая (соба)',c:'grains',k:340,p:13,st:1,h:'Ozon или крупный «Магнит»'},
+  peas_split:{n:'Горох колотый',c:'grains',k:310,p:20.5,st:1},
+  lentils_red:{n:'Чечевица красная',c:'grains',k:320,p:24,st:1},
+  // орехи и семена
+  walnut:{n:'Грецкие орехи',c:'nuts',k:654,p:15,st:1,h:'выгоднее на Ozon по 0,5–1 кг'},
+  almond:{n:'Миндаль',c:'nuts',k:609,p:19,st:1,h:'сырой или сушёный, не жареный в соли'},
+  hazelnut:{n:'Фундук',c:'nuts',k:651,p:15,st:1},
+  flax:{n:'Семена льна',c:'nuts',k:534,p:18,st:1,h:'молоть перед едой или купить молотые'},
+  pumpkin_seeds:{n:'Тыквенные семечки очищенные',c:'nuts',k:560,p:30,st:1},
+  sesame:{n:'Кунжут',c:'nuts',k:565,p:19,st:1},
+  // масла, соусы, специи
+  oil_rape:{n:'Масло рапсовое',c:'oils',k:899,p:0,u:'мл',st:1,h:'для готовки; можно оливковое'},
+  oil_olive:{n:'Масло оливковое extra virgin',c:'oils',k:898,p:0,u:'мл',st:1},
+  oil_sesame:{n:'Масло кунжутное',c:'oils',k:899,p:0,u:'мл',st:1,h:'Ozon; только для заправки'},
+  soy_sauce:{n:'Соевый соус',c:'oils',k:60,p:7,u:'мл',st:1,h:'натурального брожения'},
+  mustard:{n:'Горчица',c:'oils',k:140,p:6,st:1},
+  honey:{n:'Мёд',c:'oils',k:328,p:0.8,st:1},
+  vinegar:{n:'Уксус яблочный',c:'oils',k:20,p:0,u:'мл',st:1},
+  salt:{n:'Соль йодированная',c:'oils',k:0,p:0,st:1,h:'вся соль в доме — йодированная'},
+  pepper_black:{n:'Перец чёрный молотый',c:'oils',k:0,p:0,st:1},
+  allspice:{n:'Перец душистый горошком',c:'oils',k:0,p:0,st:1},
+  bay:{n:'Лавровый лист',c:'oils',k:0,p:0,st:1},
+  oregano:{n:'Орегано сушёный',c:'oils',k:0,p:0,st:1},
+  thyme:{n:'Тимьян сушёный',c:'oils',k:0,p:0,st:1},
+  paprika:{n:'Паприка молотая',c:'oils',k:0,p:0,st:1},
+  cumin:{n:'Зира молотая',c:'oils',k:0,p:0,st:1,h:'по желанию'},
+  cinnamon:{n:'Корица молотая',c:'oils',k:0,p:0,st:1},
+  caraway:{n:'Тмин',c:'oils',k:0,p:0,st:1,h:'по желанию'}
+};
+
+/* Рецепты. k — тип: bf завтрак, quick быстрый обед, soup суп, main второе, salad салат.
+   batch:1 — готовится кастрюлей на несколько дней, ing — на всю кастрюлю, sv — число порций.
+   Без batch — ing на двоих на один приём пищи. fish:1 — рыбное блюдо.
+   prog — программы REDMOND RMC-M90 по порядку. prep — что сделать накануне. */
+const RECIPES = {
+
+/* ───────── Завтраки (на двоих) ───────── */
+oat_blueberry:{n:'Овсянка с черникой и льном',k:'bf',prog:'МОЛОЧНАЯ КАША · 15 мин',total:'20 мин',hands:'3 мин',
+  ing:[['oats',120],['milk_lf',200],['blueberry',150],['flax',20],['honey',10],['salt',0]],
+  steps:['В чашу: хлопья, 300 мл воды, 200 мл безлактозного молока (или 500 мл воды), щепотка соли.',
+    'МОЛОЧНАЯ КАША, 15 минут. На плите — 10 минут на слабом огне.',
+    'За 2–3 минуты до конца всыпьте замороженную чернику: покупные замороженные ягоды должны прокипеть.',
+    'В тарелках добавьте молотый лён, мёд и часть дневной порции орехов.'],
+  tip:'На воде кашу можно заложить с вечера и поставить отложенный старт. С молоком так не делайте.',
+  why:'Цельное зерно, ягоды и лён. Овсянка и ржаной хлеб входят в северный индекс рациона, связанный с меньшей смертностью.'},
+oat_cranberry:{n:'Овсянка с клюквой, яблоком и семечками',k:'bf',prog:'МОЛОЧНАЯ КАША · 15 мин',total:'20 мин',hands:'5 мин',
+  ing:[['oats',120],['milk_lf',200],['cranberry',80],['apple',160],['pumpkin_seeds',30],['honey',20],['salt',0]],
+  steps:['В чашу: хлопья, 300 мл воды, 200 мл безлактозного молока (или 500 мл воды), щепотка соли. МОЛОЧНАЯ КАША, 15 минут.',
+    'За 2–3 минуты до конца добавьте клюкву, чтобы ягоды прокипели.',
+    'Яблоко натрите или нарежьте кубиком прямо в тарелку, добавьте мёд и тыквенные семечки.'],
+  why:'Цельное зерно и клетчатка на завтрак; тыквенные семечки дают цинк из еды, а не из таблеток.'},
+oat_apple:{n:'Овсянка с яблоком, корицей и льном',k:'bf',prog:'МОЛОЧНАЯ КАША · 15 мин',total:'20 мин',hands:'5 мин',
+  ing:[['oats',120],['milk_lf',200],['apple',250],['flax',20],['honey',15],['cinnamon',0],['salt',0]],
+  steps:['Яблоки нарежьте кубиком. В чашу: хлопья, яблоки, 300 мл воды, 200 мл безлактозного молока (или 500 мл воды), щепотка соли и корицы.',
+    'МОЛОЧНАЯ КАША, 15 минут.',
+    'В тарелках добавьте молотый лён, мёд и часть дневной порции орехов.'],
+  why:'Яблоки и овсянка — два продукта северного индекса рациона.'},
+oat_pear:{n:'Овсянка с грушей и кунжутом',k:'bf',prog:'МОЛОЧНАЯ КАША · 15 мин',total:'20 мин',hands:'5 мин',
+  ing:[['oats',120],['milk_lf',200],['pear',250],['sesame',20],['honey',15],['cinnamon',0],['salt',0]],
+  steps:['В чашу: хлопья, 300 мл воды, 200 мл безлактозного молока (или 500 мл воды), щепотка соли. МОЛОЧНАЯ КАША, 15 минут.',
+    'Грушу нарежьте кубиком, кунжут подсушите минуту на сухой сковороде.',
+    'В тарелках добавьте грушу, кунжут, мёд и корицу.'],
+  why:'Кунжут — источник кальция, что важно, когда молочного в рационе мало.'},
+millet_pumpkin:{n:'Пшённая каша с тыквой',k:'bf',prog:'МОЛОЧНАЯ КАША · 30 мин',total:'35 мин',hands:'7 мин',
+  ing:[['millet',120],['pumpkin',250],['milk_lf',250],['pumpkin_seeds',20],['honey',15],['salt',0]],
+  steps:['Пшено промойте горячей водой, пока вода не станет прозрачной. Тыкву нарежьте кубиком 1 см.',
+    'В чашу: пшено, тыква, 300 мл воды, 250 мл безлактозного молока, щепотка соли.',
+    'МОЛОЧНАЯ КАША, 30 минут.',
+    'В тарелках добавьте мёд и тыквенные семечки.'],
+  why:'Цельная крупа и оранжевые овощи. Каротин из тыквы безопасен в отличие от ретинола из печени.'},
+eggs_rye:{n:'Яичница с помидорами и ржаным хлебом',k:'bf',prog:'ЖАРКА · 8 мин, крышка открыта',total:'10 мин',hands:'10 мин',
+  ing:[['eggs',220],['tomato',250],['green_onion',20],['oil_rape',10],['rye_bread',120],['salt',0]],
+  steps:['ЖАРКА, 8 минут, крышка открыта (или сковорода). В масле прогрейте дольки помидоров 3 минуты.',
+    'Вбейте яйца, посолите, жарьте до плотного белка и желтка.',
+    'Посыпьте зелёным луком, подавайте с хлебом.'],
+  her:'Желток должен быть плотным: сырые и полусырые яйца во второй половине цикла не едим.',
+  why:'Яйца дают холин, селен, B12 и немного витамина D; помидоры после нагрева отдают больше ликопина.'},
+omelet_tomato:{n:'Омлет с помидорами и петрушкой',k:'bf',prog:'ЖАРКА · 8 мин, крышка открыта',total:'12 мин',hands:'10 мин',
+  ing:[['eggs',220],['tomato',250],['milk_lf',60],['parsley',10],['oil_olive',10],['wg_bread',120],['salt',0]],
+  steps:['Яйца взболтайте с молоком и солью. Помидоры нарежьте кубиком.',
+    'ЖАРКА, 8 минут, крышка открыта (или сковорода). Прогрейте помидоры в масле 2 минуты.',
+    'Влейте яйца, перемешайте пару раз лопаткой и доведите до плотности. Посыпьте петрушкой, подавайте с хлебом.'],
+  why:'Яйца, томаты и зелень. Петрушка — один из лучших пищевых источников фолатов.'},
+buckwheat_egg:{n:'Гречка с яйцом и огурцом',k:'bf',prog:'КРУПЫ · 25 мин',total:'30 мин',hands:'5 мин',
+  ing:[['buckwheat',120],['eggs',220],['cucumber',200],['green_onion',20],['oil_rape',10],['salt',0]],
+  steps:['Гречку промойте. В чашу: гречка, 280 мл воды, соль. КРУПЫ, 25 минут. Можно сварить с вечера.',
+    'Яйца сварите вкрутую: 10 минут в кипящей воде.',
+    'В тарелки: гречка, яйца половинками, огурец, зелёный лук, масло. В азиатскую неделю вместо соли — немного соевого соуса.'],
+  why:'Гречка — цельная крупа без глютена, яйца — белок и холин.'},
+salmon_toast:{n:'Ржаные тосты с горбушей и огурцом',k:'bf',fish:1,prog:'без готовки',total:'5 мин',hands:'5 мин',
+  ing:[['salmon_can',245],['rye_bread',160],['cucumber',150],['lemon',20],['dill',5],['mustard',10]],
+  steps:['Горбушу разомните вилкой вместе с мягкими косточками, добавьте сок лимона и укроп.',
+    'Хлеб намажьте тонким слоем горчицы, сверху рыба и кружки огурца.'],
+  why:'Консервированная горбуша — стерилизованная рыба с витамином D, а её косточки дают кальций без молочного.'},
+avocado_egg:{n:'Тост с авокадо и яйцом',k:'bf',prog:'без мультиварки',total:'12 мин',hands:'8 мин',
+  ing:[['wg_bread',160],['avocado',200],['eggs',110],['tomato',150],['lemon',20],['salt',0],['pepper_black',0]],
+  steps:['Яйца сварите вкрутую: 10 минут в кипящей воде.',
+    'Авокадо разомните вилкой с солью, перцем и соком лимона, намажьте на хлеб.',
+    'Сверху кружки яйца и помидора.'],
+  why:'Мононенасыщенные жиры вместо сливочного масла и колбасы.'},
+
+/* ───────── Салаты к ужину (на двоих) ───────── */
+beet_prune:{n:'Свёкла с черносливом и чесноком',k:'salad',prog:'без готовки',total:'7 мин',hands:'7 мин',
+  ing:[['beet_cooked',300],['prunes',40],['garlic',5],['oil_olive',15],['salt',0]],
+  steps:['Готовую свёклу натрите на крупной тёрке, чернослив нарежьте, чеснок выдавите.',
+    'Заправьте маслом, посолите. Сверху можно положить несколько грецких орехов из дневной порции.']},
+carrot_apple:{n:'Морковь с яблоком и лимоном',k:'salad',prog:'без готовки',total:'7 мин',hands:'7 мин',
+  ing:[['carrot',200],['apple',200],['lemon',20],['oil_rape',10]],
+  steps:['Морковь и яблоко натрите на крупной тёрке.','Сбрызните соком лимона, заправьте маслом.']},
+kraut_cran:{n:'Квашеная капуста с клюквой и луком',k:'salad',prog:'без готовки',total:'3 мин',hands:'3 мин',
+  ing:[['sauerkraut',300],['cranberry',30],['onion_red',30],['oil_rape',15]],
+  steps:['Капусту отожмите от лишнего рассола, лук нарежьте тонкими полукольцами.',
+    'Клюкву разморозьте: залейте кипятком на 2 минуты и слейте. Смешайте всё с маслом. Не солите.']},
+radish_carrot:{n:'Зелёная редька с морковью и яблоком',k:'salad',prog:'без готовки',total:'8 мин',hands:'8 мин',
+  ing:[['radish_green',200],['carrot',100],['apple',160],['lemon',20],['oil_rape',15],['salt',0]],
+  steps:['Редьку, морковь и яблоко натрите на крупной тёрке.','Посолите, сбрызните лимоном, заправьте маслом.']},
+tomato_cucumber:{n:'Огурцы и помидоры с укропом',k:'salad',prog:'без готовки',total:'5 мин',hands:'5 мин',
+  ing:[['tomato',250],['cucumber',250],['onion_red',20],['dill',10],['oil_rape',15],['salt',0]],
+  steps:['Овощи нарежьте крупно, лук — тонкими полукольцами.','Посолите, заправьте маслом, посыпьте укропом.']},
+greek_olive:{n:'Овощной салат с оливками',k:'salad',prog:'без готовки',total:'7 мин',hands:'7 мин',
+  ing:[['tomato',250],['cucumber',200],['pepper',100],['olives',40],['onion_red',30],['oil_olive',15],['oregano',0],['salt',0]],
+  steps:['Помидоры, огурцы и перец нарежьте крупно, лук — тонкими кольцами.','Добавьте оливки, орегано, соль и масло.']},
+carrot_garlic:{n:'Морковь с чесноком, лимоном и петрушкой',k:'salad',prog:'без готовки',total:'7 мин',hands:'7 мин',
+  ing:[['carrot',300],['garlic',5],['lemon',20],['parsley',10],['oil_olive',15],['salt',0]],
+  steps:['Морковь натрите, чеснок выдавите, петрушку порубите.','Посолите, сбрызните лимоном, заправьте маслом.']},
+leaf_orange:{n:'Листовой салат с апельсином',k:'salad',prog:'без готовки',total:'5 мин',hands:'5 мин',
+  ing:[['salad_mix',120],['orange',200],['lemon',20],['oil_olive',15],['salt',0]],
+  steps:['Апельсин очистите и нарежьте дольками без плёнок.',
+    'Смешайте с листьями, заправьте маслом с соком лимона и щепоткой соли. Сверху — грецкие орехи из дневной порции.']},
+smashed_cucumber:{n:'Битые огурцы с чесноком и кунжутом',k:'salad',prog:'без готовки',total:'7 мин',hands:'7 мин',
+  ing:[['cucumber',400],['garlic',8],['soy_sauce',15],['vinegar',10],['oil_sesame',5],['sesame',10]],
+  steps:['Огурцы слегка разбейте скалкой или плоской стороной ножа и наломайте кусками.',
+    'Смешайте чеснок, соевый соус, уксус и кунжутное масло, полейте огурцы, посыпьте кунжутом.']},
+napa_carrot:{n:'Пекинская капуста с морковью и кунжутом',k:'salad',prog:'без готовки',total:'7 мин',hands:'7 мин',
+  ing:[['napa',250],['carrot',100],['soy_sauce',10],['lemon',20],['oil_sesame',5],['sesame',10]],
+  steps:['Капусту тонко нашинкуйте, морковь натрите.','Заправьте соевым соусом, соком лимона и кунжутным маслом, посыпьте кунжутом.']},
+carrot_spicy:{n:'Морковь с чесноком и паприкой по-домашнему',k:'salad',prog:'без готовки',total:'10 мин + 30 мин настояться',hands:'10 мин',
+  ing:[['carrot',350],['garlic',10],['vinegar',15],['oil_rape',20],['paprika',0],['pepper_black',0],['salt',0]],
+  steps:['Морковь натрите длинной соломкой, посолите, помните руками.',
+    'Масло нагрейте в ковшике, снимите с огня, всыпьте паприку и перец, вылейте на морковь.',
+    'Добавьте чеснок и уксус, перемешайте, дайте постоять 30 минут.']},
+
+/* ───────── Неделя 1. Северная ───────── */
+w1_sun:{n:'Ржаные бутерброды с сельдью, яйцом и огурцом',k:'quick',fish:1,prog:'без мультиварки',total:'15 мин',hands:'10 мин',
+  ing:[['rye_bread',160],['herring',120],['eggs',110],['cucumber',150],['tomato',200],['green_onion',20],['mustard',10]],
+  steps:['Яйца сварите вкрутую: 10 минут в кипящей воде.',
+    'На хлеб — тонкий слой горчицы, кусочки сельди, кружки яйца и огурца, зелёный лук.',
+    'Помидоры нарежьте рядом.'],
+  her:'Во второй половине цикла слабосолёную рыбу замените банкой консервированной горбуши: солёная рыба не проходит термообработку.',
+  why:'Скандинавский смёрребрёд: жирная рыба на ржаном хлебе. Сельдь берите атлантическую, не балтийскую салаку.'},
+pea_soup:{n:'Гороховый суп по-фински с индейкой',k:'soup',batch:1,sv:6,prog:'ЖАРКА 10 мин → СУП 1 ч 30',total:'1 ч 50',hands:'15 мин',
+  keep:'3 дня в холодильнике, хорошо замораживается',prep:'замочите горох в холодной воде',
+  ing:[['peas_split',350],['turkey_thigh',400],['carrot',150],['onion',120],['oil_rape',15],['dill',20],['mustard',20],['bay',0],['allspice',0],['salt',0]],
+  steps:['Замоченный горох промойте. Индейку нарежьте кубиком 2 см, лук и морковь — мелким кубиком.',
+    'ЖАРКА, 10 минут, крышка открыта: 5 минут лук и морковь в масле, затем индейка до конца программы.',
+    'Добавьте горох, лавровый лист, 3–4 горошины душистого перца и 1,8 л горячей воды. Не солите: в солёной воде горох варится дольше.',
+    'СУП, 1 час 30 минут.',
+    'Посолите и перемешайте: горох разойдётся в пюре. В тарелку — ложка горчицы и укроп, как в Финляндии.'],
+  why:'Бобовые каждый день — часть северных рекомендаций; у неё замена части животного белка растительным связана с меньшим риском овуляторного бесплодия.'},
+barley_beef:{n:'Перловка с говядиной и кореньями по-карельски',k:'main',batch:1,sv:6,prog:'ЖАРКА 12 мин → ТУШЕНИЕ 1 ч 30',total:'1 ч 55',hands:'20 мин',
+  keep:'3 дня в холодильнике',prep:'замочите перловку в холодной воде',
+  ing:[['beef',500],['barley',300],['carrot',250],['onion',150],['celery_root',200],['tomato_paste',40],['garlic',10],['oil_rape',15],['bay',0],['allspice',0],['salt',0],['pepper_black',0]],
+  steps:['Замоченную перловку промойте. Говядину нарежьте кубиком 2–3 см, морковь и сельдерей — крупным кубиком, лук — полукольцами.',
+    'ЖАРКА, 12 минут, крышка открыта: 7 минут мясо в масле, затем лук и морковь до конца программы.',
+    'Добавьте сельдерей, перловку, томатную пасту, чеснок, лавровый лист, душистый перец, соль и 850 мл горячей воды. Перемешайте.',
+    'ТУШЕНИЕ, 1 час 30 минут.',
+    'Дайте постоять под крышкой 10 минут.'],
+  why:'Единственное блюдо из красного мяса за неделю: около 80 г готовой говядины на порцию, в пределах северной нормы 350 г в неделю. Перловка — цельное зерно.'},
+lohikeitto:{n:'Лохикейтто: финская уха из горбуши',k:'soup',fish:1,batch:1,sv:4,prog:'ЖАРКА 5 мин → СУП 30 мин',total:'45 мин',hands:'15 мин',
+  keep:'2 дня в холодильнике',
+  ing:[['pink_salmon',400],['potato',450],['leek',150],['carrot',120],['milk_lf',200],['dill',20],['oil_rape',10],['bay',0],['allspice',0],['salt',0]],
+  steps:['Картофель нарежьте кубиком 2 см, морковь кружками, порей кольцами. Рыбу без кожи — кубиком 3 см.',
+    'ЖАРКА, 5 минут, крышка открыта: прогрейте порей и морковь в масле.',
+    'Добавьте картофель, лавровый лист, душистый перец, соль и 1,2 л горячей воды. СУП, 30 минут.',
+    'Когда на таймере останется 10 минут, откройте крышку, добавьте рыбу и молоко, закройте и доварите.',
+    'Всыпьте рубленый укроп.'],
+  why:'Горбуша даёт около 11 мкг витамина D на 100 г. Тихоокеанская рыба без балтийских диоксинов.'},
+chicken_cabbage:{n:'Курица, тушённая с капустой, яблоком и клюквой',k:'main',batch:1,sv:6,prog:'ЖАРКА 10 мин → ТУШЕНИЕ 45 мин',total:'1 ч 10',hands:'20 мин',
+  keep:'3 дня в холодильнике',
+  ing:[['chicken_thigh',800],['cabbage',700],['potato',400],['carrot',200],['onion',150],['apple',200],['cranberry',80],['tomato_paste',30],['oil_rape',15],['caraway',0],['salt',0],['pepper_black',0]],
+  steps:['Курицу нарежьте крупными кусками, капусту тонко нашинкуйте, картофель — кубиком 2 см, морковь натрите, лук — полукольцами, яблоко — дольками.',
+    'ЖАРКА, 10 минут, крышка открыта: 6 минут курица в масле, затем лук и морковь.',
+    'Добавьте картофель, капусту, яблоко, клюкву, томатную пасту, щепотку тмина, соль, перец и 150 мл воды. Капусты будет с горкой — примните, она осядет.',
+    'ТУШЕНИЕ, 45 минут. Через 20 минут перемешайте.'],
+  why:'Птица вместо красного и переработанного мяса; капуста и корнеплоды — основа северного рациона.'},
+cod_steam:{n:'Треска на пару с картофелем и укропно-горчичным соусом',k:'main',fish:1,batch:1,sv:4,prog:'НА ПАРУ · 25 мин',total:'45 мин',hands:'15 мин',
+  keep:'2 дня в холодильнике',prep:'переложите треску из морозилки в холодильник',
+  ing:[['cod',600],['potato',600],['carrot',250],['lemon',110],['dill',20],['mustard',20],['oil_olive',30],['salt',0],['pepper_black',0]],
+  steps:['Картофель нарежьте кубиком 2–3 см, морковь — кружками по 1 см. Положите в чашу, залейте 700 мл воды, посолите.',
+    'Треску разрежьте на 4 куска, посолите, поперчите, уложите в контейнер-пароварку, сверху кружки лимона.',
+    'НА ПАРУ, 25 минут — отсчёт пойдёт после закипания. Контейнер с рыбой пока не ставьте.',
+    'Когда на таймере останется 12 минут, поставьте контейнер с рыбой в чашу и закройте крышку.',
+    'Соус: горчица, масло, сок половины лимона, рубленый укроп и ложка воды. Овощи откиньте, полейте соусом вместе с рыбой.'],
+  why:'Треска — самая богатая йодом рыба из доступных: порция в среднем закрывает дневную норму.'},
+
+/* ───────── Неделя 2. Русский Север ───────── */
+w2_sun:{n:'Винегрет с фасолью и сельдью',k:'quick',fish:1,prog:'без готовки',total:'12 мин',hands:'12 мин',
+  ing:[['beet_cooked',250],['sauerkraut',150],['beans_red',240],['pickles',100],['onion_red',40],['herring',120],['oil_rape',20],['rye_bread',80]],
+  steps:['Свёклу и огурцы нарежьте кубиком, лук — мелко, капусту отожмите. Фасоль откиньте и промойте.',
+    'Смешайте с маслом. Солить не нужно.',
+    'Сельдь нарежьте и положите сверху, подавайте с хлебом.'],
+  her:'Во второй половине цикла сельдь замените консервированной горбушей.',
+  why:'Свёкла, бобовые, ферментированная капуста и жирная рыба в одной тарелке.'},
+borscht:{n:'Борщ с говядиной и фасолью',k:'soup',batch:1,sv:6,prog:'ЖАРКА 10 мин → СУП 1 ч 10',total:'1 ч 40',hands:'25 мин',
+  keep:'3 дня в холодильнике, на второй день вкуснее',
+  ing:[['beef',350],['beet',300],['cabbage',250],['potato',200],['carrot',120],['onion',100],['beans_red',240],['tomato_paste',50],['garlic',10],['vinegar',10],['oil_rape',15],['dill',20],['bay',0],['salt',0]],
+  steps:['Говядину нарежьте мелким кубиком 1,5 см. Свёклу и морковь натрите, лук нарежьте кубиком, капусту нашинкуйте, картофель — кубиком.',
+    'ЖАРКА, 10 минут, крышка открыта: 7 минут лук, морковь и свёкла в масле, затем томатная паста и уксус — он сохранит цвет.',
+    'Добавьте говядину, картофель, капусту, лавровый лист, соль и 1,6 л горячей воды.',
+    'СУП, 1 час 10 минут.',
+    'Добавьте фасоль без жидкости и выдавленный чеснок, закройте на 10 минут. В тарелку — укроп и, по желанию, ложка безлактозного йогурта.'],
+  why:'Много овощей и бобовые в одной тарелке, мяса около 60 г на порцию.'},
+buckwheat_turkey:{n:'Гречка по-купечески с индейкой',k:'main',batch:1,sv:6,prog:'ЖАРКА 12 мин → КРУПЫ 40 мин',total:'1 ч 05',hands:'15 мин',
+  keep:'3 дня в холодильнике',
+  ing:[['turkey_thigh',700],['buckwheat',350],['carrot',200],['onion',150],['tomato_paste',40],['garlic',10],['oil_rape',20],['dill',20],['salt',0],['pepper_black',0]],
+  steps:['Индейку нарежьте кубиком 2 см, лук — кубиком, морковь — соломкой. Гречку промойте.',
+    'ЖАРКА, 12 минут, крышка открыта: 7 минут индейка в масле, затем лук и морковь.',
+    'Добавьте томатную пасту, чеснок, соль, перец, гречку и 750 мл горячей воды. Перемешайте и разровняйте.',
+    'КРУПЫ, 40 минут.',
+    'Дайте постоять 10 минут, посыпьте укропом.'],
+  why:'Цельная крупа и птица. Гречка — привычный способ набрать северную норму цельного зерна, 90 г в день.'},
+rassolnik:{n:'Рассольник с перловкой и курицей',k:'soup',batch:1,sv:4,prog:'ЖАРКА 8 мин → СУП 1 ч',total:'1 ч 20',hands:'15 мин',
+  keep:'3 дня в холодильнике',prep:'замочите перловку для рассольника',
+  ing:[['chicken_thigh',300],['barley',80],['pickles',150],['potato',250],['carrot',100],['onion',80],['oil_rape',10],['dill',15],['bay',0]],
+  steps:['Курицу и картофель нарежьте кубиком, морковь и огурцы натрите на крупной тёрке, лук нарежьте мелко.',
+    'ЖАРКА, 8 минут, крышка открыта: 5 минут лук и морковь в масле, затем огурцы.',
+    'Добавьте курицу, промытую перловку, картофель, лавровый лист и 1,3 л горячей воды.',
+    'СУП, 1 час.',
+    'Влейте 100 мл огуречного рассола и только потом пробуйте на соль. Добавьте укроп.'],
+  why:'Перловка — цельное зерно; солёные огурцы бочкового посола — ферментированный продукт.'},
+lazy_golubtsy:{n:'Ленивые голубцы с индейкой и бурым рисом',k:'main',batch:1,sv:6,prog:'ЖАРКА 12 мин → ТУШЕНИЕ 1 ч',total:'1 ч 25',hands:'20 мин',
+  keep:'3 дня в холодильнике',
+  ing:[['turkey_mince',700],['cabbage',600],['rice_brown',200],['carrot',150],['onion',150],['tomatoes_can',400],['tomato_paste',30],['garlic',10],['oil_rape',15],['salt',0],['pepper_black',0]],
+  steps:['Капусту мелко нашинкуйте, лук нарежьте кубиком, морковь натрите. Рис промойте.',
+    'ЖАРКА, 12 минут, крышка открыта: 4 минуты лук и морковь в масле, затем фарш — разбивайте его лопаткой.',
+    'Добавьте капусту, рис, томаты с соком, томатную пасту, чеснок, соль, перец и 400 мл горячей воды. Перемешайте.',
+    'ТУШЕНИЕ, 1 час. Через 30 минут перемешайте.',
+    'Дайте постоять под крышкой 10 минут.'],
+  why:'Птица, капуста и томаты: тушёные томаты — лучший источник ликопина.'},
+fish_marinade:{n:'Минтай под маринадом с картофелем',k:'main',fish:1,batch:1,sv:4,prog:'НА ПАРУ 20 мин → ЖАРКА 10 мин → ТУШЕНИЕ 25 мин',total:'1 ч 15',hands:'25 мин',
+  keep:'2 дня в холодильнике, вкусно и холодным',prep:'переложите минтай из морозилки в холодильник',
+  ing:[['pollock',700],['potato',600],['carrot',400],['onion',200],['tomato_paste',70],['vinegar',15],['oil_rape',30],['bay',0],['allspice',0],['salt',0]],
+  steps:['Гарнир: налейте в чашу 600 мл воды, картофель кубиком 3 см положите в контейнер-пароварку. НА ПАРУ, 20 минут. Картофель переложите в миску, воду вылейте, чашу вытрите.',
+    'Минтай нарежьте порционно и посолите. Морковь натрите крупно, лук нарежьте полукольцами.',
+    'ЖАРКА, 10 минут, крышка открыта: 8 минут лук и морковь в масле, затем томатная паста, уксус, 150 мл воды, лавровый лист, душистый перец и соль.',
+    'Половину овощей выньте, на оставшиеся уложите рыбу и накройте вынутыми овощами.',
+    'ТУШЕНИЕ, 25 минут. Подавайте с картофелем.'],
+  why:'Белая морская рыба с йодом плюс большая порция моркови и томата.'}
+};
+
+Object.assign(RECIPES, {
+
+/* ───────── Неделя 3. Средиземноморская ───────── */
+w3_sun:{n:'Тёплый салат с тунцом и белой фасолью',k:'quick',fish:1,prog:'без готовки',total:'10 мин',hands:'10 мин',
+  ing:[['tuna_can',185],['beans_white',240],['tomato',250],['onion_red',40],['parsley',15],['lemon',30],['oil_olive',20],['wg_bread',80],['salt',0],['pepper_black',0]],
+  steps:['Фасоль откиньте и обдайте кипятком, чтобы она стала тёплой. Тунец слейте и разберите вилкой.',
+    'Помидоры нарежьте дольками, лук — тонкими полукольцами, петрушку порубите.',
+    'Смешайте, заправьте маслом и соком лимона, посолите и поперчите. Подавайте с хлебом.'],
+  why:'Бобовые и рыба вместо мяса. Тунец берём полосатый (скипджек): в нём мало ртути. Одной банки в неделю достаточно.'},
+lentil_soup:{n:'Суп из красной чечевицы с томатами',k:'soup',batch:1,sv:6,prog:'ЖАРКА 8 мин → СУП 40 мин',total:'55 мин',hands:'12 мин',
+  keep:'3 дня в холодильнике, хорошо замораживается',
+  ing:[['lentils_red',350],['tomatoes_can',400],['carrot',200],['onion',150],['garlic',15],['tomato_paste',30],['oil_olive',25],['lemon',55],['parsley',20],['paprika',0],['cumin',0],['salt',0]],
+  steps:['Лук и морковь нарежьте мелким кубиком, чеснок порубите. Чечевицу промойте.',
+    'ЖАРКА, 8 минут, крышка открыта: лук, морковь и чеснок в масле; в конце — паприка, щепотка зиры и томатная паста.',
+    'Добавьте чечевицу, томаты с соком, соль и 1,7 л горячей воды.',
+    'СУП, 40 минут.',
+    'Выжмите сок половины лимона, всыпьте петрушку. Чечевица разварится сама, блендер не нужен.'],
+  why:'Чечевица — фолаты, железо и растительный белок в одном продукте.'},
+cacciatore:{n:'Курица по-охотничьи с фасолью и перцем',k:'main',batch:1,sv:6,prog:'ЖАРКА 10 мин → ТУШЕНИЕ 40 мин',total:'1 ч 05',hands:'15 мин',
+  keep:'3 дня в холодильнике',
+  ing:[['chicken_thigh',800],['tomatoes_can',800],['beans_white',480],['pepper',300],['onion',150],['olives',80],['garlic',15],['oil_olive',20],['parsley',20],['oregano',0],['thyme',0],['salt',0],['pepper_black',0]],
+  steps:['Курицу нарежьте крупными кусками, перец — полосками, лук — полукольцами.',
+    'ЖАРКА, 10 минут, крышка открыта: 6 минут курица в масле, затем лук и перец.',
+    'Добавьте томаты с соком, чеснок, орегано, тимьян, соль и перец.',
+    'ТУШЕНИЕ, 40 минут.',
+    'Добавьте фасоль без жидкости и оливки, закройте крышку на 10 минут. Посыпьте петрушкой.'],
+  why:'Средиземноморский набор: птица, бобовые, томаты, оливковое масло. Фасоль здесь вместо гарнира.'},
+minestrone:{n:'Минестроне с фасолью',k:'soup',batch:1,sv:4,prog:'ЖАРКА 6 мин → СУП 35 мин',total:'50 мин',hands:'15 мин',
+  keep:'2–3 дня в холодильнике',
+  ing:[['zucchini',250],['green_beans',150],['carrot',120],['onion',100],['tomatoes_can',400],['beans_white',480],['pasta_wg',80],['garlic',10],['oil_olive',20],['parsley',15],['oregano',0],['salt',0]],
+  steps:['Кабачок и морковь нарежьте кубиком 1 см, лук — мелко, чеснок порубите.',
+    'ЖАРКА, 6 минут, крышка открыта: лук, морковь и чеснок в масле.',
+    'Добавьте кабачок, стручковую фасоль, томаты с соком, орегано, соль и 1,2 л горячей воды. СУП, 35 минут.',
+    'Когда на таймере останется 10 минут, всыпьте макароны и фасоль без жидкости.',
+    'В тарелку — петрушка и чайная ложка оливкового масла.'],
+  why:'Овощной суп, в котором белок дают бобовые. Замена части животного белка растительным — одна из немногих связей с фертильностью, которая повторяется в исследованиях.'},
+bulgur_turkey:{n:'Булгур с индейкой, баклажаном и томатами',k:'main',batch:1,sv:6,prog:'ЖАРКА 12 мин → ПЛОВ 40 мин',total:'1 ч 05',hands:'18 мин',
+  keep:'3 дня в холодильнике',
+  ing:[['turkey_thigh',600],['bulgur',350],['eggplant',350],['pepper',200],['onion',150],['tomatoes_can',400],['garlic',15],['oil_olive',25],['parsley',20],['paprika',0],['salt',0],['pepper_black',0]],
+  steps:['Индейку и баклажан нарежьте кубиком 2 см, перец — квадратиками, лук — кубиком.',
+    'ЖАРКА, 12 минут, крышка открыта: 6 минут индейка в масле, затем лук, баклажан и перец.',
+    'Добавьте булгур, томаты с соком, чеснок, паприку, соль, перец и 500 мл горячей воды. Перемешайте.',
+    'ПЛОВ, 40 минут.',
+    'Дайте постоять 10 минут, посыпьте петрушкой.'],
+  why:'Булгур — цельная пшеница, которая варится так же просто, как рис.'},
+mackerel_steam:{n:'Скумбрия на пару с лимоном, картофелем и стручковой фасолью',k:'main',fish:1,batch:1,sv:4,prog:'НА ПАРУ · 25 мин',total:'50 мин',hands:'20 мин',
+  keep:'2 дня в холодильнике',prep:'переложите скумбрию из морозилки в холодильник',
+  ing:[['mackerel',800],['potato',600],['green_beans',400],['lemon',110],['garlic',10],['oil_olive',25],['parsley',15],['oregano',0],['salt',0],['pepper_black',0]],
+  steps:['Скумбрию выпотрошите, отрежьте голову, нарежьте кусками по 4 см. Натрите солью, перцем, орегано и половиной чеснока, сбрызните лимоном.',
+    'Картофель нарежьте кубиком 2–3 см, положите в чашу, залейте 700 мл воды, посолите.',
+    'НА ПАРУ, 25 минут — отсчёт пойдёт после закипания.',
+    'Когда на таймере останется 18 минут, поставьте в чашу контейнер-пароварку с рыбой и закройте крышку.',
+    'Когда останется 7 минут, приподнимите контейнер и всыпьте к картофелю стручковую фасоль, не размораживая.',
+    'Овощи откиньте, заправьте маслом, оставшимся чесноком и петрушкой.'],
+  why:'Скумбрия — лидер по витамину D среди доступной рыбы, около 16 мкг на 100 г, и по омега-3.'},
+
+/* ───────── Неделя 4. Азиатская ───────── */
+w4_sun:{n:'Соба с овощами, яйцом и кунжутом',k:'quick',prog:'плита или МАКАРОНЫ · 6 мин',total:'20 мин',hands:'15 мин',
+  ing:[['soba',160],['eggs',110],['cucumber',150],['carrot',100],['green_onion',20],['soy_sauce',25],['vinegar',10],['oil_sesame',5],['sesame',10]],
+  steps:['Собу сварите по инструкции на упаковке (обычно 5–6 минут) и промойте холодной водой.',
+    'Яйца взболтайте, пожарьте тонким блином до плотности и нарежьте полосками.',
+    'Огурец и морковь нарежьте тонкой соломкой.',
+    'Смешайте лапшу с овощами и яйцом, заправьте соевым соусом, уксусом и кунжутным маслом, посыпьте кунжутом и зелёным луком.'],
+  why:'Гречневая лапша — цельнозерновая альтернатива рису и пшеничной лапше.'},
+ginger_soup:{n:'Куриный суп с пекинской капустой и имбирём',k:'soup',batch:1,sv:6,prog:'СУП · 50 мин',total:'1 ч 05',hands:'15 мин',
+  keep:'3 дня в холодильнике',
+  ing:[['chicken_thigh',600],['napa',400],['radish_green',200],['carrot',150],['rice_brown',100],['ginger',25],['garlic',15],['green_onion',40],['soy_sauce',40]],
+  steps:['Курицу нарежьте кубиком 2 см, морковь и редьку — тонкими полукружьями, имбирь и чеснок — мелко. Рис промойте.',
+    'В чашу: курица, морковь, редька, имбирь, чеснок, рис и 1,8 л горячей воды. Не солите — в конце будет соевый соус.',
+    'СУП, 50 минут.',
+    'Когда на таймере останется 10 минут, добавьте нарезанную пекинскую капусту.',
+    'Влейте соевый соус, попробуйте, посыпьте зелёным луком.'],
+  why:'Прозрачный суп без крахмальной загустки: бульон, много овощей и немного цельного риса.'},
+beef_rice:{n:'Бурый рис с говядиной и овощами по-азиатски',k:'main',batch:1,sv:6,prog:'ЖАРКА 12 мин → ПЛОВ 1 ч',total:'1 ч 25',hands:'20 мин',
+  keep:'3 дня в холодильнике',
+  ing:[['beef',450],['rice_brown',350],['pepper',250],['green_beans',300],['carrot',200],['onion',100],['ginger',20],['garlic',15],['soy_sauce',50],['oil_rape',20],['sesame',15]],
+  steps:['Говядину нарежьте тонкими полосками поперёк волокон, морковь — соломкой, перец — полосками, лук — полукольцами. Рис промойте.',
+    'ЖАРКА, 12 минут, крышка открыта: 6 минут говядина с имбирём и чесноком в масле, затем лук и морковь.',
+    'Добавьте рис, перец, стручковую фасоль (не размораживая), соевый соус и 750 мл горячей воды. Перемешайте и разровняйте.',
+    'ПЛОВ, 1 час.',
+    'Дайте постоять 10 минут, посыпьте кунжутом.'],
+  why:'Красное мясо один раз за неделю и в малой доле: около 70 г готовой говядины на порцию, остальное — цельный рис и овощи.'},
+tomato_egg_soup:{n:'Томатно-яичный суп с тофу и зелёным луком',k:'soup',batch:1,sv:4,prog:'ЖАРКА 6 мин → СУП 20 мин',total:'35 мин',hands:'10 мин',
+  keep:'2 дня в холодильнике',
+  ing:[['tomato',500],['eggs',220],['tofu',250],['green_peas',150],['green_onion',30],['ginger',10],['soy_sauce',20],['oil_rape',10],['oil_sesame',5]],
+  steps:['Помидоры нарежьте дольками, имбирь — мелко, тофу — кубиком. Яйца взболтайте.',
+    'ЖАРКА, 6 минут, крышка открыта: помидоры с имбирём в масле до мягкости.',
+    'Влейте 1 л горячей воды, добавьте горошек, тофу и соевый соус. СУП, 20 минут.',
+    'Откройте крышку и влейте яйца тонкой струйкой, помешивая, — получатся хлопья. Закройте на 2 минуты.',
+    'Посыпьте зелёным луком, добавьте несколько капель кунжутного масла.'],
+  tip:'Тофу можно не класть: суп останется лёгким, тогда возьмите к нему ломтик хлеба.',
+  why:'Домашний китайский суп без крахмала. Тофу на кальциевом коагулянте добавляет кальций; соя в обычных пищевых количествах безопасна для обоих.'},
+chicken_soba:{n:'Курица с овощами в имбирно-соевом соусе с гречневой лапшой',k:'main',batch:1,sv:6,prog:'ЖАРКА 12 мин → ТУШЕНИЕ 20 мин',total:'45 мин',hands:'20 мин',
+  keep:'3 дня в холодильнике',
+  ing:[['chicken_thigh',700],['soba',300],['pepper',300],['napa',300],['carrot',200],['onion',120],['ginger',20],['garlic',15],['soy_sauce',50],['honey',15],['oil_rape',20],['sesame',15]],
+  steps:['Курицу нарежьте полосками, перец и морковь — соломкой, лук — полукольцами, капусту — крупно.',
+    'ЖАРКА, 12 минут, крышка открыта: 6 минут курица с имбирём и чесноком в масле, затем лук, морковь и перец.',
+    'Добавьте капусту, соевый соус, мёд и 100 мл воды. ТУШЕНИЕ, 20 минут.',
+    'Пока тушится, сварите собу на плите по инструкции на упаковке и промойте холодной водой.',
+    'Смешайте лапшу с курицей и овощами, посыпьте кунжутом.'],
+  why:'Овощей по весу больше, чем мяса и лапши, — так устроена домашняя китайская еда.'},
+fish_canton:{n:'Рыба на пару по-кантонски с рисом и пекинской капустой',k:'main',fish:1,batch:1,sv:4,prog:'КРУПЫ · 45 мин, рыба сверху на пару',total:'55 мин',hands:'15 мин',
+  keep:'2 дня в холодильнике',prep:'если рыба заморожена, переложите её в холодильник',
+  ing:[['trout',600],['rice_brown',250],['napa',300],['ginger',20],['green_onion',40],['soy_sauce',30],['oil_sesame',10],['salt',0]],
+  steps:['Рис промойте, положите в чашу, добавьте 550 мл воды и щепотку соли. КРУПЫ, 45 минут.',
+    'Рыбу разрежьте на 4 куска. На дно контейнера-пароварки положите крупно нарезанную пекинскую капусту, сверху рыбу и соломку имбиря.',
+    'Когда на таймере останется 15 минут, поставьте контейнер над рисом и закройте крышку.',
+    'Готовую рыбу полейте соевым соусом и кунжутным маслом, посыпьте зелёным луком.'],
+  tip:'Вместо форели подойдут горбуша или треска. Пресноводную и балтийскую рыбу для этого блюда не берите.',
+  why:'Классическая кантонская подача: рыба готовится паром от риса. Фермерская форель — около 16 мкг витамина D на 100 г.'}
+});
+
+/* Неделя начинается в воскресенье: закупка и первая готовка. Дни: 0 — Вс … 6 — Сб.
+   cook — что готовим в этот день (по порядку), days — завтрак b, обед l, ужин d, салат к ужину s. */
+const START = [2026, 10, 29]; // воскресенье, 29 ноября 2026 — первый день первой недели
+
+const WEEKS = [
+{id:'nordic',n:'Северная',sub:'Финляндия и Скандинавия',
+ intro:'Рожь, перловка, горох, корнеплоды, капуста и рыба три раза за неделю.',
+ cook:{0:['pea_soup','barley_beef'],3:['chicken_cabbage','lohikeitto'],5:['cod_steam']},
+ plan:{0:'Днём поставьте суп: 15 минут руками, остальное время мультиварка работает сама. Перелейте его в кастрюлю, сполосните чашу и ближе к ужину готовьте перловку с говядиной.',
+       3:'Сначала курица с капустой — она на ужин. Пока ужинаете, варится уха на два следующих обеда.',
+       5:'Одно блюдо на два ужина. Рыбу и овощи закладываем в одну чашу.'},
+ days:[
+  {b:'oat_blueberry',l:'w1_sun',d:'barley_beef',s:'beet_prune'},
+  {b:'eggs_rye',l:'pea_soup',d:'barley_beef',s:'carrot_apple'},
+  {b:'oat_blueberry',l:'pea_soup',d:'barley_beef',s:'kraut_cran'},
+  {b:'salmon_toast',l:'pea_soup',d:'chicken_cabbage',s:'beet_prune'},
+  {b:'oat_blueberry',l:'lohikeitto',d:'chicken_cabbage',s:'carrot_apple'},
+  {b:'eggs_rye',l:'lohikeitto',d:'cod_steam',s:'kraut_cran'},
+  {b:'oat_blueberry',l:'chicken_cabbage',d:'cod_steam',s:'carrot_apple'}]},
+
+{id:'russian',n:'Русский Север',sub:'Поморская и домашняя кухня',
+ intro:'Борщ, гречка, рассольник, рыба под маринадом, квашеная капуста.',
+ cook:{0:['borscht','buckwheat_turkey'],3:['lazy_golubtsy','rassolnik'],5:['fish_marinade']},
+ plan:{0:'Днём сварите борщ, к ужину — гречку с индейкой. Перловку для рассольника в среду замочите во вторник вечером.',
+       3:'Сначала ленивые голубцы на ужин, потом рассольник на два обеда.',
+       5:'Сначала на пару готовится картофель, потом в той же чаше рыба под маринадом.'},
+ days:[
+  {b:'millet_pumpkin',l:'w2_sun',d:'buckwheat_turkey',s:'tomato_cucumber'},
+  {b:'oat_cranberry',l:'borscht',d:'buckwheat_turkey',s:'radish_carrot'},
+  {b:'eggs_rye',l:'borscht',d:'buckwheat_turkey',s:'kraut_cran'},
+  {b:'salmon_toast',l:'borscht',d:'lazy_golubtsy',s:'tomato_cucumber'},
+  {b:'millet_pumpkin',l:'rassolnik',d:'lazy_golubtsy',s:'radish_carrot'},
+  {b:'buckwheat_egg',l:'rassolnik',d:'fish_marinade',s:'kraut_cran'},
+  {b:'oat_cranberry',l:'lazy_golubtsy',d:'fish_marinade',s:'tomato_cucumber'}]},
+
+{id:'med',n:'Средиземноморская',sub:'Италия и Греция из наших продуктов',
+ intro:'Чечевица, фасоль, томаты, оливковое масло, булгур и скумбрия.',
+ cook:{0:['lentil_soup','cacciatore'],3:['bulgur_turkey','minestrone'],5:['mackerel_steam']},
+ plan:{0:'Суп из чечевицы готовится меньше часа, курица с фасолью — чуть больше. Можно сделать оба подряд вечером.',
+       3:'Сначала булгур с индейкой на ужин, потом минестроне на два обеда.',
+       5:'Скумбрия готовится на пару над картофелем и фасолью, всё в одной чаше.'},
+ days:[
+  {b:'omelet_tomato',l:'w3_sun',d:'cacciatore',s:'leaf_orange'},
+  {b:'oat_apple',l:'lentil_soup',d:'cacciatore',s:'carrot_garlic'},
+  {b:'avocado_egg',l:'lentil_soup',d:'cacciatore',s:'greek_olive'},
+  {b:'oat_apple',l:'lentil_soup',d:'bulgur_turkey',s:'leaf_orange'},
+  {b:'omelet_tomato',l:'minestrone',d:'bulgur_turkey',s:'carrot_garlic'},
+  {b:'oat_apple',l:'minestrone',d:'mackerel_steam',s:'greek_olive'},
+  {b:'salmon_toast',l:'bulgur_turkey',d:'mackerel_steam',s:'leaf_orange'}]},
+
+{id:'asia',n:'Азиатская',sub:'Домашний Китай без крахмальных супов',
+ intro:'Прозрачные супы, много овощей, рис, гречневая лапша, рыба на пару с имбирём.',
+ cook:{0:['ginger_soup','beef_rice'],3:['chicken_soba','tomato_egg_soup'],5:['fish_canton']},
+ plan:{0:'Суп закладывается за 15 минут и варится сам. Потом рис с говядиной — в той же чаше.',
+       3:'Сначала курица с лапшой на ужин, потом быстрый томатно-яичный суп на два обеда.',
+       5:'Рис варится внизу, рыба готовится над ним на пару — одна программа на всё.'},
+ days:[
+  {b:'eggs_rye',l:'w4_sun',d:'beef_rice',s:'smashed_cucumber'},
+  {b:'oat_pear',l:'ginger_soup',d:'beef_rice',s:'napa_carrot'},
+  {b:'buckwheat_egg',l:'ginger_soup',d:'beef_rice',s:'carrot_spicy'},
+  {b:'oat_pear',l:'ginger_soup',d:'chicken_soba',s:'smashed_cucumber'},
+  {b:'eggs_rye',l:'tomato_egg_soup',d:'chicken_soba',s:'carrot_spicy'},
+  {b:'oat_pear',l:'tomato_egg_soup',d:'fish_canton',s:'napa_carrot'},
+  {b:'salmon_toast',l:'chicken_soba',d:'fish_canton',s:'smashed_cucumber'}]}
+];
+
+/* Каждый день сверх блюд: граммы на человека. */
+const DAILY = [
+  {id:'walnut',he:30,she:15},{id:'almond',he:15,she:8},{id:'hazelnut',he:15,she:7},
+  {id:'apple',he:160,she:160},{id:'orange',he:160,she:160},
+  {id:'yogurt_lf',he:150,she:150},{id:'berry_mix',he:50,she:50},
+  {id:'rye_bread',he:80,she:40},
+  {id:'tomato_juice',he:200,she:0}
+];
+
+/* Ежедневные отметки. season — показывать только с октября по апрель. */
+const CHECK = [
+  {id:'folic',who:'она',t:'Фолиевая кислота 400–800 мкг',m:'каждый день, начиная сейчас и до 12-й недели беременности'},
+  {id:'iod',who:'она',t:'Калия йодид 150–200 мкг',m:'после анализа на ТТГ; при болезни щитовидной железы — по решению эндокринолога'},
+  {id:'vitd',who:'оба',t:'Витамин D 600–1000 МЕ',m:'с октября по апрель; ей — и дальше при беременности',season:1},
+  {id:'nuts_he',who:'он',t:'Орехи 60 г',m:'30 г грецких, 15 г миндаля, 15 г фундука'},
+  {id:'nuts_she',who:'она',t:'Орехи 30 г',m:'небольшая горсть той же смеси'},
+  {id:'fruit',who:'оба',t:'Два фрукта, один из них цитрус',m:'яблоко и апельсин или два мандарина'},
+  {id:'yogurt',who:'оба',t:'Йогурт без лактозы с ягодами',m:'150 г йогурта и 50 г ягод; замороженные ягоды прогрейте 2 минуты до кипения'},
+  {id:'juice',who:'он',t:'Стакан томатного сока',m:'по желанию'}
+];
+
+/* Раздел «Почему так». g — уровень: A рандомизированные исследования или клинические рекомендации,
+   B устойчивая связь в больших наблюдениях, C слабые или противоречивые данные, D проверено и не работает.
+   r — источники: [подпись, номер PubMed или полный адрес]. */
+const SCI = [
+{t:'Чего ждать от питания',items:[
+ {g:'B',c:'Возраст яйцеклеток питание не меняет',d:'В 40–44 года выкидышем заканчивается около трети беременностей, и после 40 лет три четверти и более ранних потерь связаны с хромосомами эмбриона. Еда на это не влияет.',r:[['Magnus 2019','30894356'],['Pendina 2024','39791709']]},
+ {g:'A',c:'Ни одна диета не повысила рождаемость в рандомизированных исследованиях',d:'Доказанная мера одна — фолиевая кислота. Остальное в этом рационе снижает известные риски и закрывает дефициты.',r:[['Кокрейн 2021','33914901'],['ASRM 2022','34815068']]},
+ {g:'B',c:'Что питание даёт на самом деле',d:'Нормальные фолаты, йод и витамин D к моменту зачатия, устойчивую овуляцию, вес в норме у мужчины и меньше переработанной еды у обоих. Провоспалительный рацион связан со снижением шанса зачатия в цикле на 17–18%.',r:[['Willis 2022','36192441'],['Chavarro 2007','17978119']]},
+ {g:'A',c:'Врача не откладывать',d:'После 35 лет обследование начинают через 6 месяцев попыток. После 40 лет репродуктолог нужен параллельно с рационом, а не после него.',r:[['ASRM 2022','34815068']]}
+]},
+{t:'Для него',items:[
+ {g:'A',c:'Орехи, 60 г в день',d:'Испытание FERTINUTS, 14 недель: выросли число, подвижность и доля нормальных форм сперматозоидов, снизилась фрагментация ДНК. Влияние на беременность не изучали.',r:[['Salas-Huetos 2018','30475967'],['Robbins 2012','22895856']]},
+ {g:'A',c:'Рацион средиземноморского типа',d:'Овощи, бобовые, цельное зерно, рыба, растительное масло. В испытаниях показатели спермы улучшались, эффект небольшой.',r:[['Agarwal 2025','40419219'],['Montano 2022','33579652']]},
+ {g:'B',c:'Рыба не реже двух раз в неделю',d:'У мужчин с высоким потреблением рыбы выше число сперматозоидов и доля нормальных форм; у пар, где оба едят много рыбы, зачатие наступало быстрее.',r:[['Afeiche 2014','24850626'],['Gaskins 2018','29800287']]},
+ {g:'B',c:'Колбасы и сладкие напитки — по минимуму',d:'Переработанное мясо связано с худшей морфологией, сладкие напитки — с меньшей концентрацией и подвижностью.',r:[['Afeiche 2014','24681577'],['Nassan 2021','34585250']]},
+ {g:'C',c:'Томаты каждый день',d:'В малых испытаниях томатный сок и ликопин улучшали подвижность и морфологию. Данных мало, зато это дёшево и безопасно.',r:[['Yamamoto 2017','28049263'],['Williams 2020','31591650']]},
+ {g:'A',c:'Вес меньше 80 кг',d:'Риск низкой концентрации растёт с индексом массы тела; в испытании снижение веса увеличило концентрацию в полтора раза. Рацион рассчитан на умеренный дефицит.',r:[['Andersen 2022','35580859'],['Sermondade 2013','23242914']]},
+ {g:'D',c:'Цинк, фолиевая кислота и антиоксидантные комплексы не нужны',d:'Испытание FAZST, 2370 мужчин: цинк с фолиевой кислотой не улучшили спермограмму и рождаемость, а фрагментация ДНК стала выше. Испытание MOXI: комплекс антиоксидантов не помог. По рибоксину, аргинину и тыквенному маслу исследований на людях нет.',r:[['FAZST 2020','31910279'],['MOXI 2020','32111479'],['Кокрейн 2022','35506389']]},
+ {g:'B',c:'Результат виден через три месяца',d:'Сперматозоид созревает около 64 дней. Контрольную спермограмму есть смысл сдавать не раньше чем через 12 недель.',r:[['Misell 2006','16406920']]},
+ {g:'B',c:'Не только еда',d:'Баня и сауна дважды в неделю обратимо снижают число и подвижность. Сон меньше 6 часов связан с меньшим шансом зачатия. Алкоголь — не больше 5 порций в неделю.',r:[['Garolla 2013','23411620'],['Wise 2018','29566862'],['Jensen 2014','25277121']]}
+]},
+{t:'Для неё',items:[
+ {g:'A',c:'Фолиевая кислота 400–800 мкг в день',d:'Единственная добавка с доказанной пользой: предотвращает дефекты нервной трубки. Начинать за 2–3 месяца до зачатия, принимать до 12 недель.',r:[['MRC 1991','1677062'],['USPSTF 2023','37526713']]},
+ {g:'A',c:'Йод: калия йодид и йодированная соль',d:'Минздрав рекомендует 200 мкг калия йодида в день за 2–3 месяца до беременности, Американская тиреоидная ассоциация — 150 мкг. Потребление ниже 100 мкг связано со сниженной фертильностью. Сначала сдать ТТГ.',r:[['ATA 2017','28056690'],['Abel 2020','32778101']]},
+ {g:'A',c:'Витамин D 500–1000 МЕ в день',d:'Нужен из-за широты, а не ради зачатия: испытание SUNDRO не показало роста числа беременностей. Лучше один раз измерить 25(OH)D.',r:[['Somigliana 2021','33894153']]},
+ {g:'B',c:'Часть мяса заменить бобовыми, злаки — цельные',d:'В когорте медсестёр такой рацион был связан с втрое меньшим риском овуляторного бесплодия; замена животного белка растительным снижала риск более чем вдвое.',r:[['Chavarro 2007','17978119'],['Chavarro 2008','18226626']]},
+ {g:'B',c:'Вес не снижать',d:'При индексе массы тела 20–21 вес уже оптимален. Дефицит калорий нарушает лютеиновую фазу и овуляцию, а риск овуляторного бесплодия растёт при индексе ниже 20. Её рацион рассчитан на поддержание веса.',r:[['Williams 2015','25352438'],['Rich-Edwards 2002','11880759']]},
+ {g:'B',c:'Эндометриоз: меньше красного мяса и трансжиров, цитрус каждый день',d:'Красное мясо и трансжиры связаны с более высоким риском, омега-3 и цитрусовые — с более низким. Это связи с диагнозом, не лечение: европейское руководство не рекомендует специальных диет. Капусту ограничивать не нужно.',r:[['Yamamoto 2018','29870739'],['Missmer 2010','20332166'],['Harris 2018','29401293'],['ESHRE 2022','35350465']]},
+ {g:'C',c:'Миома: фрукты, норма витамина D, минимум алкоголя',d:'Фрукты связаны с меньшим риском, пиво и красное мясо — с большим. В малых испытаниях витамин D немного уменьшал узлы. Экстракты зелёного чая при планировании не принимать.',r:[['Wise 2011','22071705'],['Alsharif 2024','38234246']]},
+ {g:'C',c:'Кальций без обычного молока',d:'Безлактозный йогурт, консервированная рыба с костями, кунжут, тофу, 30 г выдержанного твёрдого сыра. Большинство людей с непереносимостью переносят до 12 г лактозы за раз.',r:[['Shaukat 2010','20404262']]},
+ {g:'A',c:'Печень и ретинол — исключить',d:'Больше 10 000 МЕ ретинола в сутки повышает риск пороков развития. Печень, паштеты и печень трески превышают порог одной порцией.',r:[['Rothman 1995','7477116']]},
+ {g:'B',c:'Кофеин до 200 мг, алкоголь — ноль',d:'Это две чашки кофе в день. При 300 мг кофеина риск выкидыша выше на треть; каждая порция алкоголя в неделю во время беременности добавляет 6%.',r:[['Lyngsø 2017','29276412'],['Sundermann 2019','31194258']]},
+ {g:'A',c:'Вторая половина цикла — как при беременности',d:'Без слабосолёной и сырой рыбы, сырых яиц, непастеризованного молока и мягких сыров с плесенью. В рецептах для этого есть пометка «Для неё».',r:[['NHS','https://www.nhs.uk/pregnancy/keeping-well/foods-to-avoid/']]},
+ {g:'D',c:'Добавки «для качества яйцеклеток» не доказаны',d:'Коэнзим Q10, ДГЭА, мелатонин и антиоксиданты достоверно не повысили рождаемость; европейское общество репродуктологов их не рекомендует.',r:[['ESHRE 2023','37747409'],['Кокрейн ДГЭА 2024','38837771'],['Florou 2020','32767206']]},
+ {g:'C',c:'Эндометрий',d:'Надёжных данных, что еда меняет толщину или восприимчивость эндометрия, нет. Единственная работа связывает цельные злаки с плюс 0,4 мм.',r:[['Gaskins 2016','26926253']]}
+]},
+{t:'Север',items:[
+ {g:'A',c:'Северный рацион как основа',d:'Северные рекомендации 2023 года: 500–800 г овощей, фруктов и ягод, от 90 г цельного зерна, 300–450 г рыбы в неделю, бобовые каждый день, рапсовое масло, красного мяса до 350 г в неделю. В испытаниях такой рацион снижал холестерин и давление.',r:[['NNR 2023','https://pub.norden.org/nord2023-003/'],['Adamsson 2011','20964740'],['Massara 2022','36008559']]},
+ {g:'B',c:'Полгода без солнечного витамина D',d:'На 60° широты кожа не вырабатывает витамин D с октября по март. На Северо-Западе России достаточный уровень только у 17% взрослых. Рыба и яйца дают 3–9 мкг в день при норме 10–20, поэтому зимой нужна добавка.',r:[['O’Neill 2016','27589793'],['Каронова 2016','27013017']]},
+ {g:'A',c:'Вся соль в доме — йодированная',d:'В России нет регионов без риска дефицита йода, среднее потребление 40–80 мкг при норме 150. Три-четыре грамма йодированной соли закрывают норму. Морскую капусту и добавки с ней не используем: легко получить избыток.',r:[['РАЭ 2021','34297498']]},
+ {g:'A',c:'Рыба — не из Балтики',d:'Финское и шведское ведомства ограничивают салаку, корюшку и дикого балтийского лосося для женщин до беременности из-за диоксинов; критический эффект диоксинов по оценке EFSA — снижение качества спермы. Берём атлантическую сельдь, скумбрию, горбушу, форель, треску, минтай.',r:[['Ruokavirasto','https://ruokavirasto.fi/en/foodstuffs/instructions-for-consumers/safe-use-of-foodstuffs/safe-use-of-fish'],['EFSA 2018','https://www.efsa.europa.eu/en/press/news/181120']]},
+ {g:'A',c:'Замороженные ягоды — прогревать',d:'Финское ведомство советует кипятить покупные замороженные ягоды 2 минуты: так уходит риск вирусных инфекций.',r:[['Ruokavirasto 2024','https://www.ruokavirasto.fi/globalassets/teemat/terveytta-edistava-ruokavalio/kuluttaja-ja-ammattilaismateriaali/kestavaa-terveytta-ruoasta-esite_web.pdf']]}
+]},
+{t:'Силы и настроение',items:[
+ {g:'A',c:'Цельный рацион помогает при депрессии',d:'Испытание SMILES: ремиссия у 32% на средиземноморском рационе против 8% в контроле. Испытания небольшие, у здоровых людей эффект слабее.',r:[['Jacka 2017','28137247'],['Firth 2019','30720698']]},
+ {g:'A',c:'Железо при усталости — ей проверить ферритин',d:'У женщин без анемии с низким ферритином железо снижало усталость. При миоме с обильными менструациями это частая причина упадка сил.',r:[['Vaucher 2012','22777991']]},
+ {g:'A',c:'Яркий свет по утрам',d:'Светотерапия работает при сезонном спаде настроения. Зимой — прогулка в светлое время или лампа 10 000 люкс за завтраком.',r:[['Pjrek 2020','31574513']]},
+ {g:'D',c:'Витамин D и омега-3 в капсулах настроение не улучшают',d:'В испытании на 18 000 человек ни витамин D, ни омега-3 не предотвратили депрессию. Витамин D пьём ради костей и статуса, рыбу едим целиком.',r:[['Okereke 2020','32749491'],['Okereke 2021','34932079']]},
+ {g:'C',c:'Завтрак и ферментированные продукты',d:'Пропуск завтрака связан с депрессией, клетчатка и квашеные продукты — с лучшим настроением, но это наблюдения, а не доказательство.',r:[['Zahedi 2022','33314992']]}
+]}
+];
+
+(function () {
+'use strict';
+var P = PRODUCTS, R = RECIPES, W = WEEKS;
+var DAYN = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+var DSH = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+var DGEN = ['воскресенья','понедельника','вторника','среды','четверга','пятницы','субботы'];
+var MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+var KINDS = [['all','Все'],['bf','Завтраки'],['quick','Быстрый обед'],['soup','Супы'],['main','Вторые'],['fish','Рыба'],['salad','Салаты']];
+var TABS = [
+  ['today','Сегодня','<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'],
+  ['week','Неделя','<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+  ['shop','Покупки','<path d="M5 8h14l-1.3 11.2a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'],
+  ['recipes','Рецепты','<path d="M4 11h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5Z"/><path d="M2 11h20M9 7c0-1.5 1-1.5 1-3M14 7c0-1.5 1-1.5 1-3"/>'],
+  ['why','Почему','<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20M8 8h8M8 12h6"/>']
+];
+
+/* ── память браузера: отметки и выбор кухни; страница работает и без неё ── */
+var store = {
+  get: function (k, d) { try { var v = localStorage.getItem('ns_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem('ns_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+var shift = +store.get('shift', 0) || 0;
+
+/* ── даты ── */
+function mod(a, n) { return ((a % n) + n) % n; }
+function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function startDate() { return new Date(START[0], START[1], START[2]); }
+function dayNum(d) { return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(START[0], START[1], START[2])) / 864e5); }
+function pos(d) { var n = Math.max(0, dayNum(d)), wk = Math.floor(n / 7); return { wk: wk, w: mod(wk + shift, W.length), dow: n % 7 }; }
+function dateKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dm(d) { return d.getDate() + ' ' + MON[d.getMonth()]; }
+
+/* ── числа ── */
+function num(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
+function plural(n, f) {
+  if (typeof f === 'string') return f;
+  if (n % 1) return f[1];
+  var a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? f[0] : (a >= 2 && a <= 4 && (b < 12 || b > 14) ? f[1] : f[2]);
+}
+function fmt(g, u) {
+  var big = u === 'мл' ? ' л' : ' кг';
+  return g >= 1000 ? num(g / 1000) + big : Math.round(g) + ' ' + (u || 'г');
+}
+function recQty(x) {
+  var p = P[x[0]], g = x[1];
+  if (!g) return x[2] || 'по вкусу';
+  var s = fmt(g, p.u);
+  if (p.pc) {
+    var n = g / p.pc, nn = n < 3 ? Math.round(n * 2) / 2 : Math.round(n);
+    if (nn > 0) s = num(nn) + ' ' + plural(nn, p.pu || 'шт') + ' · ' + s;
+  }
+  return s;
+}
+function shopQty(id, g) {
+  var p = P[id];
+  if (!g) return '';
+  var pc = p.spc || p.pc;
+  if (pc) {
+    var n = Math.max(1, Math.ceil(g / pc - 0.08));
+    return n + ' ' + plural(n, p.spu || p.pu || 'шт');
+  }
+  var step = g < 200 ? 10 : 50;
+  return fmt(Math.ceil(g / step) * step, p.u);
+}
+
+/* ── расчёты по данным ── */
+function nut(r) {
+  var k = 0, pr = 0;
+  r.ing.forEach(function (x) { var p = P[x[0]]; if (p && x[1]) { k += p.k * x[1] / 100; pr += p.p * x[1] / 100; } });
+  var s = r.sv || 2;
+  return { k: Math.round(k / s / 10) * 10, p: Math.round(pr / s) };
+}
+function dailyK(who) { var k = 0; DAILY.forEach(function (x) { k += P[x.id].k * x[who] / 100; }); return k; }
+function dayK(day, who) {
+  var k = dailyK(who);
+  ['b','l','d','s'].forEach(function (m) { k += nut(R[day[m]]).k; });
+  return Math.round(k / 50) * 50;
+}
+function avgK(who) {
+  var s = 0, n = 0;
+  W.forEach(function (w) { w.days.forEach(function (d) { s += dayK(d, who); n++; }); });
+  return Math.round(s / n / 50) * 50;
+}
+function cookedOn(wk, dow, id) {
+  for (var d = dow; d >= 0; d--) if (wk.cook[d] && wk.cook[d].indexOf(id) >= 0) return d;
+  return -1;
+}
+function shopTotals(wk) {
+  var t = {};
+  function add(ing) { ing.forEach(function (x) { t[x[0]] = (t[x[0]] || 0) + (x[1] || 0); }); }
+  Object.keys(wk.cook).forEach(function (k) { wk.cook[k].forEach(function (id) { add(R[id].ing); }); });
+  wk.days.forEach(function (d) { ['b','l','d','s'].forEach(function (m) { var r = R[d[m]]; if (r && !r.batch) add(r.ing); }); });
+  DAILY.forEach(function (x) { t[x.id] = (t[x.id] || 0) + (x.he + x.she) * 7; });
+  return t;
+}
+function prepFor(d) {
+  var p = pos(d), ids = W[p.w].cook[p.dow] || [], out = [];
+  ids.forEach(function (id) { if (R[id].prep) out.push(R[id].prep); });
+  return out;
+}
+
+/* ── состояние ── */
+var S = { tab: 'today', date: today(), week: pos(today()).wk, rec: null, shop: 'buy', filter: 'all', scroll: 0 };
+var view = document.getElementById('view'), tabsEl = document.getElementById('tabs'), wkEl = document.getElementById('wk');
+var CHEV_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
+var CHEV_R = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+var TICK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
+function recRow(id, label, extra) {
+  var r = R[id], n = nut(r);
+  return '<button class="item" data-a="rec" data-id="' + id + '"><span>' +
+    (label ? '<span class="k">' + label + '</span>' : '') +
+    '<span class="t">' + r.n + '</span>' +
+    '<span class="m">≈ ' + n.k + ' ккал на порцию' + (extra ? ' · ' + extra : '') + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
+}
+
+/* ── Сегодня ── */
+function vToday() {
+  var real = today(), pre = dayNum(real) < 0 && +S.date === +real;
+  var d = pre ? startDate() : S.date, p = pos(d), wk = W[p.w], day = wk.days[p.dow];
+  var isToday = !pre && +d === +real, h = '';
+  h += '<div class="sec"><div class="label">' + (pre ? 'Начинаем в воскресенье' : isToday ? 'Сегодня' : 'День ' + (p.dow + 1) + ' из 7') + '</div>' +
+       '<h1 class="h-day">' + DAYN[d.getDay()] + ', ' + dm(d) + '</h1>' +
+       '<p class="sub">Неделя ' + (p.wk + 1) + ' · ' + wk.n + ' кухня</p></div>';
+
+  if (pre) {
+    var pp = prepFor(d);
+    h += '<div class="note"><b>До старта:</b> купите продукты по списку.' + (pp.length ? ' <b>Вечером накануне:</b> ' + pp.join('; ') + '.' : '') +
+         '<div class="btns" style="margin-top:10px"><button class="btn small" data-a="tab" data-id="shop">Открыть список покупок</button></div></div>';
+  }
+  var ids = wk.cook[p.dow];
+  if (ids) {
+    h += '<div class="cook"><div class="label">День готовки</div>';
+    ids.forEach(function (id) { h += '<div class="t">' + R[id].n + '<span class="sub">' + R[id].total + ', из них руками ' + R[id].hands + '</span></div>'; });
+    h += '<p class="sub" style="color:inherit">' + wk.plan[p.dow] + '</p></div>';
+  }
+  var tp = pre ? [] : prepFor(addDays(d, 1));
+  if (tp.length) h += '<div class="note"><b>Вечером, на завтра:</b> ' + tp.join('; ') + '.</div>';
+
+  function meal(m, label) {
+    var id = day[m], r = R[id], extra = '';
+    if (r.batch) {
+      var c = cookedOn(wk, p.dow, id);
+      extra = c === p.dow ? '<span class="tag fresh">готовим сегодня</span>' : '<span class="tag kept">готово с ' + DGEN[c] + '</span>';
+    } else extra = r.total;
+    if (r.fish) extra += ' <span class="tag fish">рыба</span>';
+    return recRow(id, label, extra);
+  }
+  h += '<div class="sec"><div class="label">Еда на день</div><div class="list">' +
+       meal('b', 'Завтрак') + meal('l', 'Обед') +
+       '<div class="item"><span><span class="k">Перекус</span><span class="t">Орехи, два фрукта, йогурт с ягодами</span>' +
+       '<span class="m">Ему 60 г орехов, ей 30 г. К супу — ржаной хлеб: ему два ломтика, ей один</span></span></div>' +
+       meal('d', 'Ужин') + recRow(day.s, 'К ужину', R[day.s].total) +
+       '</div><p class="sub">За день выходит примерно ' + num(dayK(day, 'he')) + ' ккал ему и ' + num(dayK(day, 'she')) + ' ккал ей. Порции блюд одинаковые.</p></div>';
+
+  var mth = d.getMonth(), winter = mth >= 9 || mth <= 3, key = 'chk_' + dateKey(d), st = store.get(key, {});
+  h += '<div class="sec"><div class="label">Каждый день</div><div class="list">';
+  CHECK.forEach(function (c) {
+    if (c.season && !winter) return;
+    h += '<button class="chk" role="checkbox" aria-checked="' + (st[c.id] ? 'true' : 'false') + '" data-a="chk" data-id="' + c.id + '">' +
+         '<span class="box">' + TICK + '</span><span><span class="t">' + c.t + '</span>' + (c.m ? '<br><span class="m">' + c.m + '</span>' : '') + '</span>' +
+         '<span class="who">' + c.who + '</span></button>';
+  });
+  h += '</div></div>';
+
+  h += '<div class="btns">' + (dayNum(d) > 0 ? '<button class="btn ghost small" data-a="day" data-id="-1">← Вчера</button>' : '') +
+       (!isToday && !pre ? '<button class="btn ghost small" data-a="day" data-id="0">Сегодня</button>' : '') +
+       '<button class="btn ghost small" data-a="day" data-id="1">Завтра →</button></div>';
+  return h;
+}
+
+/* ── Неделя ── */
+function vWeek() {
+  var wk = W[mod(S.week + shift, W.length)], first = addDays(startDate(), S.week * 7), real = today(), h = '';
+  h += '<div class="sec"><div class="label">Неделя ' + (S.week + 1) + ' · ' + dm(first) + ' – ' + dm(addDays(first, 6)) + '</div>' +
+       '<h1 class="h-day">' + wk.n + ' кухня</h1><p class="sub">' + wk.sub + '. ' + wk.intro + '</p></div>';
+  h += '<div class="note"><b>Готовим три раза:</b> в воскресенье, среду и пятницу. Завтраки и салаты — по 5–15 минут в день.</div>';
+  h += '<div class="list">';
+  wk.days.forEach(function (day, i) {
+    var d = addDays(first, i), now = +d === +real;
+    h += '<button class="day' + (now ? ' now' : '') + '" data-a="date" data-id="' + dayNum(d) + '"><span><span class="d1">' + DSH[i] + '</span><br><span class="d2">' + dm(d) + '</span>' +
+         (wk.cook[i] ? '<br><span class="tag fresh" style="margin-top:4px">готовка</span>' : '') + '</span><ul>' +
+         '<li><span>завтрак</span>' + R[day.b].n + '</li><li><span>обед</span>' + R[day.l].n + '</li><li><span>ужин</span>' + R[day.d].n + '</li></ul></button>';
+  });
+  h += '</div>';
+  h += '<div class="sec"><div class="label">Хочется другую кухню на этой неделе</div><div class="chips">';
+  W.forEach(function (w, i) {
+    h += '<button class="chip" aria-pressed="' + (w === wk ? 'true' : 'false') + '" data-a="cuisine" data-id="' + i + '">' + w.n + '</button>';
+  });
+  h += '</div><p class="sub">Следующие недели сдвинутся по кругу. Список покупок пересчитается.</p></div>';
+  return h;
+}
+
+/* ── Покупки ── */
+function vShop() {
+  var wk = W[mod(S.week + shift, W.length)], t = shopTotals(wk), key = 'shop_' + S.week, st = store.get(key, {});
+  var staple = S.shop === 'stock', ids = Object.keys(t).filter(function (id) { return !!P[id].st === staple; });
+  var done = ids.filter(function (id) { return st[id]; }).length, h = '';
+  h += '<div class="sec"><div class="label">Неделя ' + (S.week + 1) + ' · ' + wk.n + ' кухня · на двоих</div>' +
+       '<h1 class="h-day">' + (staple ? 'Запас дома' : 'Купить на неделю') + '</h1></div>';
+  h += '<div class="chips"><button class="chip" aria-pressed="' + (!staple) + '" data-a="shoptab" data-id="buy">Свежее на неделю</button>' +
+       '<button class="chip" aria-pressed="' + staple + '" data-a="shoptab" data-id="stock">Запас: крупы, орехи, специи</button></div>';
+  h += '<p class="sub">' + (staple
+        ? 'Покупается раз в месяц, выгоднее на Ozon. Указано, сколько уйдёт за эту неделю, — отметьте то, чего дома хватает.'
+        : 'Всё есть в «Пятёрочке» и «Магните». Количество посчитано по рецептам недели и округлено вверх.') + '</p>';
+  h += '<div class="sec"><div class="row-between"><span class="sub">Отмечено ' + done + ' из ' + ids.length + '</span>' +
+       (done ? '<button class="btn ghost small" data-a="shopreset">Снять отметки</button>' : '') + '</div>' +
+       '<div class="progress"><i style="width:' + (ids.length ? Math.round(done / ids.length * 100) : 0) + '%"></i></div></div>';
+  CATS.forEach(function (c) {
+    var rows = ids.filter(function (id) { return P[id].c === c[0]; });
+    if (!rows.length) return;
+    rows.sort(function (a, b) { return P[a].n.localeCompare(P[b].n, 'ru'); });
+    h += '<div class="sec"><div class="label">' + c[1] + '</div><div class="list">';
+    rows.forEach(function (id) {
+      var p = P[id], g = t[id], q = staple ? (g ? '≈ ' + fmt(Math.ceil(g / 10) * 10, p.u) : 'щепотка') : shopQty(id, g);
+      var sub = [];
+      if (!staple && (p.spc || p.pc) && g >= 300) sub.push('≈ ' + fmt(Math.ceil(g / 50) * 50, p.u));
+      if (p.h) sub.push(p.h);
+      h += '<button class="chk" role="checkbox" aria-checked="' + (st[id] ? 'true' : 'false') + '" data-a="shop" data-id="' + id + '">' +
+           '<span class="box">' + TICK + '</span><span><span class="t">' + p.n + '</span>' + (sub.length ? '<br><span class="m">' + sub.join(' · ') + '</span>' : '') + '</span>' +
+           '<span class="q">' + q + '</span></button>';
+    });
+    h += '</div></div>';
+  });
+  return h;
+}
+
+/* ── Рецепты ── */
+function vRecipes() {
+  var h = '<div class="sec"><div class="label">' + Object.keys(R).length + ' блюд на четыре недели</div><h1 class="h-day">Рецепты</h1></div><div class="chips">';
+  KINDS.forEach(function (k) { h += '<button class="chip" aria-pressed="' + (S.filter === k[0]) + '" data-a="filter" data-id="' + k[0] + '">' + k[1] + '</button>'; });
+  h += '</div>';
+  KINDS.slice(1).forEach(function (k) {
+    if (k[0] === 'fish') return;
+    if (S.filter !== 'all' && S.filter !== 'fish' && S.filter !== k[0]) return;
+    var ids = Object.keys(R).filter(function (id) { return R[id].k === k[0] && (S.filter !== 'fish' || R[id].fish); });
+    if (!ids.length) return;
+    h += '<div class="sec"><div class="label">' + k[1] + '</div><div class="list">';
+    ids.forEach(function (id) { h += recRow(id, '', R[id].total); });
+    h += '</div></div>';
+  });
+  return h;
+}
+
+function vRecipe(id) {
+  var r = R[id], n = nut(r), h = '';
+  h += '<button class="back" data-a="back">' + '‹ Назад</button>';
+  h += '<div class="sec"><h1 class="h-rec">' + r.n + '</h1><p class="sub">≈ ' + n.k + ' ккал и ' + n.p + ' г белка на порцию' + (r.fish ? ' · рыбное блюдо' : '') + '</p></div>';
+  h += '<div class="prog"><small>Мультиварка REDMOND RMC-M90</small>' + r.prog + '</div>';
+  h += '<div class="facts">' +
+       '<div class="fact"><div class="label">Всего</div><div class="v">' + r.total + '</div></div>' +
+       '<div class="fact"><div class="label">Руками</div><div class="v">' + r.hands + '</div></div>' +
+       '<div class="fact"><div class="label">Выход</div><div class="v">' + (r.batch ? r.sv + ' порций: на двоих на ' + (r.sv / 2) + (r.sv / 2 < 5 ? ' раза' : ' раз') : '2 порции, на один раз') + '</div></div>' +
+       '<div class="fact"><div class="label">Хранение</div><div class="v">' + (r.keep || 'готовим и сразу едим') + '</div></div></div>';
+  if (r.prep) h += '<div class="note"><b>Накануне:</b> ' + r.prep + '.</div>';
+  if (r.her) h += '<div class="note"><b>Для неё:</b> ' + r.her + '</div>';
+  h += '<div class="sec"><div class="label">Продукты' + (r.batch ? ' на всю кастрюлю' : ' на двоих') + '</div><div class="list">';
+  r.ing.forEach(function (x) { h += '<div class="ing"><span>' + P[x[0]].n + '</span><span class="q">' + recQty(x) + '</span></div>'; });
+  h += '</div></div>';
+  h += '<div class="sec"><div class="label">Как готовить</div><ol class="steps prose">';
+  r.steps.forEach(function (s) { h += '<li><span>' + s + '</span></li>'; });
+  h += '</ol></div>';
+  if (r.tip) h += '<div class="note"><b>Совет:</b> ' + r.tip + '</div>';
+  if (r.why) h += '<div class="sec"><div class="label">Зачем это в рационе</div><p class="prose">' + r.why + '</p></div>';
+  return h;
+}
+
+/* ── Почему ── */
+function vWhy() {
+  var he = avgK('he'), she = avgK('she'), h = '';
+  h += '<div class="sec"><div class="label">Доказательная база</div><h1 class="h-day">Почему рацион такой</h1>' +
+       '<p class="sub">Каждое правило — со ссылкой на исследование или клиническое руководство и с пометкой, насколько оно надёжно.</p></div>';
+  h += '<div class="sec"><div class="label">Как устроен рацион</div><div class="list">' +
+       '<div class="ev"><div class="t">Основа</div><div class="d">Северный рацион с чертами средиземноморского: овощи, цельное зерно, бобовые, рыба три–пять раз в неделю, птица, орехи, растительное масло. Красное мясо — одно блюдо в неделю, колбас и сладких напитков нет.</div></div>' +
+       '<div class="ev"><div class="t">Калории</div><div class="d">В среднем около ' + num(he) + ' ккал в день ему — это умеренный дефицит для снижения веса — и около ' + num(she) + ' ккал ей, на поддержание веса. Порции блюд одинаковые; у него сверху двойная порция орехов, лишний ломтик хлеба и томатный сок. Если её вес начнёт снижаться, добавьте ей ломтик хлеба и ложку масла в салат.</div></div>' +
+       '<div class="ev"><div class="t">Добавки — только три</div><div class="d">Ей фолиевая кислота и калия йодид, обоим витамин D с октября по апрель. Остальное приходит с едой.</div></div>' +
+       '<div class="ev"><div class="t">Анализы, которые уточнят рацион</div><div class="d">Ей: ТТГ, ферритин, 25(OH)D. Ему: 25(OH)D. Результаты покажите врачу.</div></div>' +
+       '</div></div>';
+  h += '<div class="legend"><span><span class="gr A">A</span>рандомизированные исследования или клинические рекомендации</span>' +
+       '<span><span class="gr B">B</span>устойчивая связь в больших наблюдениях</span>' +
+       '<span><span class="gr C">C</span>слабые или противоречивые данные</span>' +
+       '<span><span class="gr D">D</span>проверено и не работает</span></div>';
+  SCI.forEach(function (sec) {
+    h += '<div class="sec"><div class="label">' + sec.t + '</div><div class="list">';
+    sec.items.forEach(function (it) {
+      h += '<div class="ev"><div class="t"><span class="gr ' + it.g + '">' + it.g + '</span>' + it.c + '</div><div class="d">' + it.d + '</div><div class="refs">';
+      it.r.forEach(function (r) {
+        var url = /^http/.test(r[1]) ? r[1] : 'https://pubmed.ncbi.nlm.nih.gov/' + r[1] + '/';
+        h += '<a href="' + url + '" target="_blank" rel="noopener">' + r[0] + '</a>';
+      });
+      h += '</div></div>';
+    });
+    h += '</div></div>';
+  });
+  h += '<p class="sub">Приложение не заменяет врача. Дозы добавок согласуйте с репродуктологом и эндокринологом.</p>';
+  return h;
+}
+
+/* ── отрисовка ── */
+function render() {
+  var body = S.rec ? vRecipe(S.rec) : S.tab === 'today' ? vToday() : S.tab === 'week' ? vWeek() : S.tab === 'shop' ? vShop() : S.tab === 'recipes' ? vRecipes() : vWhy();
+  view.innerHTML = '<div class="stack">' + body + '</div>';
+  var th = '';
+  TABS.forEach(function (t) {
+    th += '<button class="tab"' + (S.tab === t[0] ? ' aria-current="page"' : '') + ' data-a="tab" data-id="' + t[0] + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + t[2] + '</svg>' + t[1] + '</button>';
+  });
+  tabsEl.innerHTML = th;
+  if ((S.tab === 'week' || S.tab === 'shop') && !S.rec) {
+    wkEl.innerHTML = '<button class="ico" data-a="wk" data-id="-1" aria-label="Предыдущая неделя"' + (S.week <= 0 ? ' disabled style="opacity:.3"' : '') + '>' + CHEV_L + '</button>' +
+      '<b>Неделя ' + (S.week + 1) + '</b><button class="ico" data-a="wk" data-id="1" aria-label="Следующая неделя">' + CHEV_R + '</button>';
+  } else wkEl.innerHTML = '';
+}
+function go(tab) {
+  S.tab = tab; S.rec = null;
+  if (tab === 'week' || tab === 'shop') S.week = pos(S.date).wk;
+  try { if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab); } catch (e) {}
+  render(); window.scrollTo(0, 0);
+}
+function toggle(key, id) { var st = store.get(key, {}); if (st[id]) delete st[id]; else st[id] = 1; store.set(key, st); }
+
+document.addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('[data-a]') : null;
+  if (!el || el.disabled) return;
+  var a = el.getAttribute('data-a'), id = el.getAttribute('data-id');
+  if (a === 'tab') go(id);
+  else if (a === 'rec') { S.scroll = window.scrollY; S.rec = id; render(); window.scrollTo(0, 0); }
+  else if (a === 'back') { S.rec = null; render(); window.scrollTo(0, S.scroll); }
+  else if (a === 'day') { S.date = id === '0' ? today() : addDays(dayNum(today()) < 0 && +S.date === +today() ? startDate() : S.date, +id); render(); window.scrollTo(0, 0); }
+  else if (a === 'date') { S.date = addDays(startDate(), +id); S.tab = 'today'; render(); window.scrollTo(0, 0); }
+  else if (a === 'wk') { S.week = Math.max(0, S.week + (+id)); render(); window.scrollTo(0, 0); }
+  else if (a === 'chk') { var d = dayNum(today()) < 0 && +S.date === +today() ? startDate() : S.date; toggle('chk_' + dateKey(d), id); render(); }
+  else if (a === 'shop') { toggle('shop_' + S.week, id); render(); }
+  else if (a === 'shoptab') { S.shop = id; render(); }
+  else if (a === 'shopreset') { store.set('shop_' + S.week, {}); render(); }
+  else if (a === 'filter') { S.filter = id; render(); }
+  else if (a === 'cuisine') { shift = mod(+id - S.week, W.length); store.set('shift', shift); render(); }
+});
+function fromHash() {
+  var t = (location.hash || '').slice(1);
+  if (TABS.some(function (x) { return x[0] === t; }) && (t !== S.tab || S.rec)) { S.tab = t; S.rec = null; render(); }
+}
+window.addEventListener('hashchange', fromHash);
+var h0 = (location.hash || '').slice(1);
+if (TABS.some(function (x) { return x[0] === h0; })) S.tab = h0;
+render();
+})();
+
+</script>
