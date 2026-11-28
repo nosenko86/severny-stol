@@ -132,9 +132,14 @@ function vToday() {
   }
   var ids = wk.cook[p.dow];
   if (ids) {
-    h += '<div class="cook"><div class="label">День готовки</div>';
-    ids.forEach(function (id) { h += '<div class="t">' + R[id].n + '<span class="sub">' + R[id].total + ', из них руками ' + R[id].hands + '</span></div>'; });
-    h += '<p class="sub" style="color:inherit">' + wk.plan[p.dow] + '</p></div>';
+    h += '<div class="cook"><div class="label">День готовки · нажмите на блюдо, чтобы открыть рецепт</div>' +
+         '<p class="sub" style="color:inherit">' + wk.plan[p.dow] + '</p>';
+    ids.forEach(function (id) {
+      h += '<button class="cook-item" data-a="rec" data-id="' + id + '"><span><span class="t">' + R[id].n + '</span>' +
+           '<span class="sub">' + R[id].prog + ' · ' + R[id].total + ', из них руками ' + R[id].hands + '</span></span>' +
+           '<span class="cook-go">Рецепт ›</span></button>';
+    });
+    h += '</div>';
   }
   var tp = pre ? [] : prepFor(addDays(d, 1));
   if (tp.length) h += '<div class="note"><b>Вечером, на завтра:</b> ' + tp.join('; ') + '.</div>';
@@ -151,12 +156,12 @@ function vToday() {
   h += '<div class="sec"><div class="label">Еда на день</div><div class="list">' +
        meal('b', 'Завтрак') + meal('l', 'Обед') +
        '<div class="item"><span><span class="k">Перекус</span><span class="t">Орехи, два фрукта, йогурт с ягодами</span>' +
-       '<span class="m">Ему 60 г орехов, ей 30 г. К супу — ржаной хлеб: ему два ломтика, ей один</span></span></div>' +
+       '<span class="m">Орехи: ему 60 г (30 г грецких, 15 г миндаля, 15 г фундука), ей 30 г. Фрукты: яблоко и апельсин. Йогурт без лактозы 150 г, ягоды из морозилки прогрейте до кипения. Ему ещё стакан томатного сока. К супу — ржаной хлеб: ему два ломтика, ей один</span></span></div>' +
        meal('d', 'Ужин') + recRow(day.s, 'К ужину', R[day.s].total) +
        '</div><p class="sub">За день выходит примерно ' + num(dayK(day, 'he')) + ' ккал ему и ' + num(dayK(day, 'she')) + ' ккал ей. Порции блюд одинаковые.</p></div>';
 
   var mth = d.getMonth(), winter = mth >= 9 || mth <= 3, key = 'chk_' + dateKey(d), st = store.get(key, {});
-  h += '<div class="sec"><div class="label">Каждый день</div><div class="list">';
+  h += '<div class="sec"><div class="label">Добавки</div><p class="sub">Отмечайте, когда выпили. Завтра список начнётся заново.</p><div class="list">';
   CHECK.forEach(function (c) {
     if (c.season && !winter) return;
     h += '<button class="chk" role="checkbox" aria-checked="' + (st[c.id] ? 'true' : 'false') + '" data-a="chk" data-id="' + c.id + '">' +

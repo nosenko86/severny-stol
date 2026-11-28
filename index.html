@@ -77,6 +77,13 @@ main{padding-block:16px calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 2
 .cook{background:var(--cloud-soft);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
 .cook .label{color:var(--cloud)}
 .cook .t{font-weight:600;line-height:1.35}
+.cook-item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;width:100%;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.cook-item>span{min-width:0}
+.cook-item .t,.cook-item .sub{display:block}
+.cook-item .t{font-weight:600;line-height:1.3}
+.cook-item .sub{margin-top:2px;font-size:13px}
+.cook-go{color:var(--berry);font-weight:600;font-size:14px;white-space:nowrap}
+.cook-item:active{background:var(--surface-2)}
 .note{background:var(--surface-2);border-radius:var(--r);padding:12px 14px;font-size:14px}
 .note b{font-weight:600}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--berry);color:var(--on-berry);font-weight:600}
@@ -680,12 +687,7 @@ const DAILY = [
 const CHECK = [
   {id:'folic',who:'она',t:'Фолиевая кислота 400–800 мкг',m:'каждый день, начиная сейчас и до 12-й недели беременности'},
   {id:'iod',who:'она',t:'Калия йодид 150–200 мкг',m:'после анализа на ТТГ; при болезни щитовидной железы — по решению эндокринолога'},
-  {id:'vitd',who:'оба',t:'Витамин D 600–1000 МЕ',m:'с октября по апрель; ей — и дальше при беременности',season:1},
-  {id:'nuts_he',who:'он',t:'Орехи 60 г',m:'30 г грецких, 15 г миндаля, 15 г фундука'},
-  {id:'nuts_she',who:'она',t:'Орехи 30 г',m:'небольшая горсть той же смеси'},
-  {id:'fruit',who:'оба',t:'Два фрукта, один из них цитрус',m:'яблоко и апельсин или два мандарина'},
-  {id:'yogurt',who:'оба',t:'Йогурт без лактозы с ягодами',m:'150 г йогурта и 50 г ягод; замороженные ягоды прогрейте 2 минуты до кипения'},
-  {id:'juice',who:'он',t:'Стакан томатного сока',m:'по желанию'}
+  {id:'vitd',who:'оба',t:'Витамин D 600–1000 МЕ',m:'с октября по апрель; ей — и дальше при беременности',season:1}
 ];
 
 /* Раздел «Почему так». g — уровень: A рандомизированные исследования или клинические рекомендации,
@@ -874,9 +876,14 @@ function vToday() {
   }
   var ids = wk.cook[p.dow];
   if (ids) {
-    h += '<div class="cook"><div class="label">День готовки</div>';
-    ids.forEach(function (id) { h += '<div class="t">' + R[id].n + '<span class="sub">' + R[id].total + ', из них руками ' + R[id].hands + '</span></div>'; });
-    h += '<p class="sub" style="color:inherit">' + wk.plan[p.dow] + '</p></div>';
+    h += '<div class="cook"><div class="label">День готовки · нажмите на блюдо, чтобы открыть рецепт</div>' +
+         '<p class="sub" style="color:inherit">' + wk.plan[p.dow] + '</p>';
+    ids.forEach(function (id) {
+      h += '<button class="cook-item" data-a="rec" data-id="' + id + '"><span><span class="t">' + R[id].n + '</span>' +
+           '<span class="sub">' + R[id].prog + ' · ' + R[id].total + ', из них руками ' + R[id].hands + '</span></span>' +
+           '<span class="cook-go">Рецепт ›</span></button>';
+    });
+    h += '</div>';
   }
   var tp = pre ? [] : prepFor(addDays(d, 1));
   if (tp.length) h += '<div class="note"><b>Вечером, на завтра:</b> ' + tp.join('; ') + '.</div>';
@@ -893,12 +900,12 @@ function vToday() {
   h += '<div class="sec"><div class="label">Еда на день</div><div class="list">' +
        meal('b', 'Завтрак') + meal('l', 'Обед') +
        '<div class="item"><span><span class="k">Перекус</span><span class="t">Орехи, два фрукта, йогурт с ягодами</span>' +
-       '<span class="m">Ему 60 г орехов, ей 30 г. К супу — ржаной хлеб: ему два ломтика, ей один</span></span></div>' +
+       '<span class="m">Орехи: ему 60 г (30 г грецких, 15 г миндаля, 15 г фундука), ей 30 г. Фрукты: яблоко и апельсин. Йогурт без лактозы 150 г, ягоды из морозилки прогрейте до кипения. Ему ещё стакан томатного сока. К супу — ржаной хлеб: ему два ломтика, ей один</span></span></div>' +
        meal('d', 'Ужин') + recRow(day.s, 'К ужину', R[day.s].total) +
        '</div><p class="sub">За день выходит примерно ' + num(dayK(day, 'he')) + ' ккал ему и ' + num(dayK(day, 'she')) + ' ккал ей. Порции блюд одинаковые.</p></div>';
 
   var mth = d.getMonth(), winter = mth >= 9 || mth <= 3, key = 'chk_' + dateKey(d), st = store.get(key, {});
-  h += '<div class="sec"><div class="label">Каждый день</div><div class="list">';
+  h += '<div class="sec"><div class="label">Добавки</div><p class="sub">Отмечайте, когда выпили. Завтра список начнётся заново.</p><div class="list">';
   CHECK.forEach(function (c) {
     if (c.season && !winter) return;
     h += '<button class="chk" role="checkbox" aria-checked="' + (st[c.id] ? 'true' : 'false') + '" data-a="chk" data-id="' + c.id + '">' +

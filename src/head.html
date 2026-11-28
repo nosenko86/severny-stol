@@ -77,6 +77,13 @@ main{padding-block:16px calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 2
 .cook{background:var(--cloud-soft);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
 .cook .label{color:var(--cloud)}
 .cook .t{font-weight:600;line-height:1.35}
+.cook-item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;width:100%;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.cook-item>span{min-width:0}
+.cook-item .t,.cook-item .sub{display:block}
+.cook-item .t{font-weight:600;line-height:1.3}
+.cook-item .sub{margin-top:2px;font-size:13px}
+.cook-go{color:var(--berry);font-weight:600;font-size:14px;white-space:nowrap}
+.cook-item:active{background:var(--surface-2)}
 .note{background:var(--surface-2);border-radius:var(--r);padding:12px 14px;font-size:14px}
 .note b{font-weight:600}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--berry);color:var(--on-berry);font-weight:600}
