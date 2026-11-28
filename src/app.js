@@ -199,6 +199,64 @@ function vWeek() {
 }
 
 /* ── Покупки ── */
+/* Поиск на сайтах сетей. Магнит проверен; Пятёрочка и Лента — по адресам из архивных копий сайтов. */
+var STORES = [
+  ['Магнит', function (q) { return 'https://magnit.ru/search?term=' + encodeURIComponent(q); }],
+  ['Пятёрочка', function (q) { return 'https://5ka.ru/search/?text=' + encodeURIComponent(q); }],
+  ['Лента', function (q) { return 'https://lenta.com/search/' + encodeURIComponent(q) + '/'; }]
+];
+var QUERY = {
+  eggs:'яйца куриные С1', herring:'сельдь филе слабосоленая', chicken_thigh:'филе бедра цыпленка', turkey_thigh:'филе бедра индейки',
+  turkey_mince:'фарш индейки', pink_salmon:'горбуша филе', trout:'форель филе', cod:'треска филе', pollock:'минтай филе',
+  mackerel:'скумбрия свежемороженая', beef:'говядина лопатка', beet_cooked:'свекла отварная', yogurt_lf:'йогурт безлактозный',
+  milk_lf:'молоко безлактозное', salmon_can:'горбуша натуральная консервы', tuna_can:'тунец в собственном соку',
+  soba:'лапша гречневая', rice_brown:'рис бурый', radish_green:'редька зеленая', berry_mix:'ягоды замороженные',
+  cranberry:'клюква замороженная', blueberry:'черника замороженная', pickles:'огурцы соленые', rye_bread:'хлеб ржаной',
+  wg_bread:'хлеб цельнозерновой', oats:'овсяные хлопья', orange:'апельсины', beans_red:'фасоль красная консервированная',
+  beans_white:'фасоль белая консервированная', oil_olive:'масло оливковое extra virgin', salt:'соль йодированная'
+};
+function searchTerm(id) {
+  if (QUERY[id]) return QUERY[id];
+  return P[id].n.split(',')[0].split(' или ')[0].replace(/\(.*?\)/g, '').replace(/[\d.,–%]+/g, '').replace(/\s+/g, ' ').trim();
+}
+function rowQty(id, g, staple) {
+  return staple ? (g ? '≈ ' + fmt(Math.ceil(g / 10) * 10, P[id].u) : 'щепотка') : shopQty(id, g);
+}
+function shopText() {
+  var wk = W[mod(S.week + shift, W.length)], t = shopTotals(wk), st = store.get('shop_' + S.week, {}), staple = S.shop === 'stock';
+  var lines = ['Северный стол · неделя ' + (S.week + 1) + ' · ' + wk.n + ' кухня · на двоих',
+               staple ? 'Запас: крупы, орехи, специи' : 'Купить на неделю', ''];
+  var n = 0;
+  CATS.forEach(function (c) {
+    var rows = Object.keys(t).filter(function (id) { return P[id].c === c[0] && !!P[id].st === staple && !st[id]; });
+    if (!rows.length) return;
+    rows.sort(function (a, b) { return P[a].n.localeCompare(P[b].n, 'ru'); });
+    lines.push(c[1] + ':');
+    rows.forEach(function (id) { lines.push('— ' + P[id].n + ': ' + rowQty(id, t[id], staple)); n++; });
+    lines.push('');
+  });
+  return n ? lines.join('\n').trim() : '';
+}
+var toastTimer;
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2500);
+}
+function copyText(text) {
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    toast(ok ? 'Список скопирован' : 'Не удалось скопировать: браузер запретил доступ к буферу обмена');
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast('Список скопирован'); }, fallback);
+  } else fallback();
+}
 function vShop() {
   var wk = W[mod(S.week + shift, W.length)], t = shopTotals(wk), key = 'shop_' + S.week, st = store.get(key, {});
   var staple = S.shop === 'stock', ids = Object.keys(t).filter(function (id) { return !!P[id].st === staple; });
@@ -209,9 +267,10 @@ function vShop() {
        '<button class="chip" aria-pressed="' + staple + '" data-a="shoptab" data-id="stock">Запас: крупы, орехи, специи</button></div>';
   h += '<p class="sub">' + (staple
         ? 'Покупается раз в месяц, выгоднее на Ozon. Указано, сколько уйдёт за эту неделю, — отметьте то, чего дома хватает.'
-        : 'Всё есть в «Пятёрочке» и «Магните». Количество посчитано по рецептам недели и округлено вверх.') + '</p>';
-  h += '<div class="sec"><div class="row-between"><span class="sub">Отмечено ' + done + ' из ' + ids.length + '</span>' +
-       (done ? '<button class="btn ghost small" data-a="shopreset">Снять отметки</button>' : '') + '</div>' +
+        : 'Всё есть в «Пятёрочке», «Магните» и «Ленте». Количество посчитано по рецептам недели и округлено вверх. Кнопки под товаром открывают его поиск на сайте сети.') + '</p>';
+  h += '<div class="btns"><button class="btn small" data-a="copy">Скопировать список</button>' +
+       (done ? '<button class="btn ghost small" data-a="shopreset">Снять отметки</button>' : '') + '</div>';
+  h += '<div class="sec"><span class="sub">Отмечено ' + done + ' из ' + ids.length + '. Копируется то, что ещё не отмечено.</span>' +
        '<div class="progress"><i style="width:' + (ids.length ? Math.round(done / ids.length * 100) : 0) + '%"></i></div></div>';
   CATS.forEach(function (c) {
     var rows = ids.filter(function (id) { return P[id].c === c[0]; });
@@ -219,13 +278,17 @@ function vShop() {
     rows.sort(function (a, b) { return P[a].n.localeCompare(P[b].n, 'ru'); });
     h += '<div class="sec"><div class="label">' + c[1] + '</div><div class="list">';
     rows.forEach(function (id) {
-      var p = P[id], g = t[id], q = staple ? (g ? '≈ ' + fmt(Math.ceil(g / 10) * 10, p.u) : 'щепотка') : shopQty(id, g);
+      var p = P[id], g = t[id], q = rowQty(id, g, staple), term = searchTerm(id);
       var sub = [];
       if (!staple && (p.spc || p.pc) && g >= 300) sub.push('≈ ' + fmt(Math.ceil(g / 50) * 50, p.u));
       if (p.h) sub.push(p.h);
-      h += '<button class="chk" role="checkbox" aria-checked="' + (st[id] ? 'true' : 'false') + '" data-a="shop" data-id="' + id + '">' +
+      h += '<div class="shoprow"><button class="chk" role="checkbox" aria-checked="' + (st[id] ? 'true' : 'false') + '" data-a="shop" data-id="' + id + '">' +
            '<span class="box">' + TICK + '</span><span><span class="t">' + p.n + '</span>' + (sub.length ? '<br><span class="m">' + sub.join(' · ') + '</span>' : '') + '</span>' +
-           '<span class="q">' + q + '</span></button>';
+           '<span class="q">' + q + '</span></button><div class="find">';
+      STORES.forEach(function (s) {
+        h += '<a href="' + s[1](term) + '" target="_blank" rel="noopener" aria-label="Найти «' + term + '» на сайте сети ' + s[0] + '">' + s[0] + '</a>';
+      });
+      h += '</div></div>';
     });
     h += '</div></div>';
   });
@@ -340,6 +403,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'shop') { toggle('shop_' + S.week, id); render(); }
   else if (a === 'shoptab') { S.shop = id; render(); }
   else if (a === 'shopreset') { store.set('shop_' + S.week, {}); render(); }
+  else if (a === 'copy') { var txt = shopText(); if (txt) copyText(txt); else toast('Всё уже отмечено, копировать нечего'); }
   else if (a === 'filter') { S.filter = id; render(); }
   else if (a === 'cuisine') { shift = mod(+id - S.week, W.length); store.set('shift', shift); render(); }
 });
