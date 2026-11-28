@@ -137,14 +137,20 @@ function vToday() {
   var real = today(), pre = dayNum(real) < 0 && +S.date === +real;
   var d = pre ? startDate() : S.date, p = pos(d), wk = W[p.w], day = wk.days[p.dow];
   var isToday = !pre && +d === +real, h = '';
-  h += '<div class="sec"><div class="label">' + (pre ? 'Начинаем в воскресенье' : isToday ? 'Сегодня' : 'День ' + (p.dow + 1) + ' из 7') + '</div>' +
-       '<h1 class="h-day">' + DAYN[d.getDay()] + ', ' + dm(d) + '</h1>' +
-       '<p class="sub">Неделя ' + (p.wk + 1) + ' · ' + wk.n + ' кухня</p></div>';
-
   if (pre) {
-    var pp = prepFor(d);
-    h += '<div class="note"><b>До старта:</b> купите продукты по списку.' + (pp.length ? ' <b>Вечером накануне:</b> ' + pp.join('; ') + '.' : '') +
+    var eve = dayNum(real) === -1, pp = prepFor(d);
+    h += '<div class="sec"><div class="label">Сегодня</div>' +
+         '<h1 class="h-day">' + DAYN[real.getDay()] + ', ' + dm(real) + '</h1>' +
+         '<p class="sub">Меню начинается ' + (eve ? 'завтра, ' : '') + 'в воскресенье, ' + dm(d) + '.</p></div>';
+    h += '<div class="note"><b>' + (eve ? 'Сегодня' : 'До старта') + ':</b> купите продукты по списку на первую неделю.' +
+         (pp.length ? ' <b>Вечером' + (eve ? '' : ' накануне старта') + ':</b> ' + pp.join('; ') + '.' : '') +
          '<div class="btns" style="margin-top:10px"><button class="btn small" data-a="tab" data-id="shop">Открыть список покупок</button></div></div>';
+    h += '<div class="sec"><div class="label">' + (eve ? 'Завтра' : 'Первый день') + ' · неделя 1</div>' +
+         '<h2 class="h-next">' + DAYN[d.getDay()] + ', ' + dm(d) + ' · ' + wk.n + ' кухня</h2></div>';
+  } else {
+    h += '<div class="sec"><div class="label">' + (isToday ? 'Сегодня' : 'День ' + (p.dow + 1) + ' из 7') + '</div>' +
+         '<h1 class="h-day">' + DAYN[d.getDay()] + ', ' + dm(d) + '</h1>' +
+         '<p class="sub">Неделя ' + (p.wk + 1) + ' · ' + wk.n + ' кухня</p></div>';
   }
   var ids = wk.cook[p.dow];
   if (ids) {
@@ -177,10 +183,9 @@ function vToday() {
        '</div><div class="note"><b>Сколько класть.</b> Тарелки у вас одинаковые: вес порции указан у каждого блюда. Кастрюлю делите на равные части. ' +
        'Один раз взвесьте порцию на кухонных весах, дальше накладывайте той же тарелкой или половником на глаз. ' +
        'Ему калорий больше за счёт орехов, хлеба и томатного сока: за день выходит около ' + num(dayK(day, 'he')) + ' ккал ему и ' + num(dayK(day, 'she')) + ' ккал ей. ' +
-       'Если ей порция велика, можно класть меньше, но следите, чтобы вес не снижался.</div></div>';
+       'Если порция велика, можно класть меньше.</div></div>';
 
-  var mth = d.getMonth(), winter = mth >= 9 || mth <= 3, key = 'chk_' + dateKey(d), st = store.get(key, {});
-  h += '<div class="sec"><div class="label">Добавки</div><p class="sub">Отмечайте, когда выпили. Завтра список начнётся заново.</p><div class="list">';
+  var cd = pre ? real : d, mth = cd.getMonth(), winter = mth >= 9 || mth <= 3, key = 'chk_' + dateKey(cd), st = store.get(key, {});  h += '<div class="sec"><div class="label">Добавки' + (pre ? ' · сегодня' : '') + '</div><p class="sub">Отмечайте, когда выпили. Завтра список начнётся заново.</p><div class="list">';
   CHECK.forEach(function (c) {
     if (c.season && !winter) return;
     h += '<button class="chk" role="checkbox" aria-checked="' + (st[c.id] ? 'true' : 'false') + '" data-a="chk" data-id="' + c.id + '">' +
@@ -364,7 +369,7 @@ function vWhy() {
        '<p class="sub">Каждое правило — со ссылкой на исследование или клиническое руководство и с пометкой, насколько оно надёжно.</p></div>';
   h += '<div class="sec"><div class="label">Как устроен рацион</div><div class="list">' +
        '<div class="ev"><div class="t">Основа</div><div class="d">Северный рацион с чертами средиземноморского: овощи, цельное зерно, бобовые, рыба три–пять раз в неделю, птица, орехи, растительное масло. Красное мясо — одно блюдо в неделю, колбас и сладких напитков нет.</div></div>' +
-       '<div class="ev"><div class="t">Калории</div><div class="d">В среднем около ' + num(he) + ' ккал в день ему — это умеренный дефицит для снижения веса — и около ' + num(she) + ' ккал ей, на поддержание веса. Порции блюд одинаковые; у него сверху двойная порция орехов, лишний ломтик хлеба и томатный сок. Если её вес начнёт снижаться, добавьте ей ломтик хлеба и ложку масла в салат.</div></div>' +
+       '<div class="ev"><div class="t">Калории</div><div class="d">В среднем около ' + num(he) + ' ккал в день ему и около ' + num(she) + ' ккал ей. Порции блюд одинаковые; у него сверху двойная порция орехов, лишний ломтик хлеба и томатный сок. Если вес меняется не так, как нужно, проще всего добавить или убрать хлеб, орехи и масло в салате.</div></div>' +
        '<div class="ev"><div class="t">Добавки — только три</div><div class="d">Ей фолиевая кислота и калия йодид, обоим витамин D с октября по апрель. Остальное приходит с едой.</div></div>' +
        '<div class="ev"><div class="t">Анализы, которые уточнят рацион</div><div class="d">Ей: ТТГ, ферритин, 25(OH)D. Ему: 25(OH)D. Результаты покажите врачу.</div></div>' +
        '</div></div>';
@@ -418,10 +423,10 @@ document.addEventListener('click', function (e) {
   if (a === 'tab') go(id);
   else if (a === 'rec') { S.scroll = window.scrollY; S.rec = id; render(); window.scrollTo(0, 0); }
   else if (a === 'back') { S.rec = null; render(); window.scrollTo(0, S.scroll); }
-  else if (a === 'day') { S.date = id === '0' ? today() : addDays(dayNum(today()) < 0 && +S.date === +today() ? startDate() : S.date, +id); render(); window.scrollTo(0, 0); }
+  else if (a === 'day') { S.date = id === '0' ? today() : addDays(S.date, +id); render(); window.scrollTo(0, 0); }
   else if (a === 'date') { S.date = addDays(startDate(), +id); S.tab = 'today'; render(); window.scrollTo(0, 0); }
   else if (a === 'wk') { S.week = Math.max(0, S.week + (+id)); render(); window.scrollTo(0, 0); }
-  else if (a === 'chk') { var d = dayNum(today()) < 0 && +S.date === +today() ? startDate() : S.date; toggle('chk_' + dateKey(d), id); render(); }
+  else if (a === 'chk') { toggle('chk_' + dateKey(S.date), id); render(); }
   else if (a === 'shop') { toggle('shop_' + S.week, id); render(); }
   else if (a === 'shoptab') { S.shop = id; render(); }
   else if (a === 'shopreset') { store.set('shop_' + S.week, {}); render(); }
